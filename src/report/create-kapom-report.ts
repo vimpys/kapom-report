@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { applyDocumentMetadata } from '../core/document-metadata';
 import { RenderEngine } from '../core/engine';
 import { createBlock } from '../blocks/create-block';
 import { KapomError } from '../core/errors';
@@ -46,9 +47,10 @@ function openInNewTab(url: string): void {
  * I/O lives in node-io.ts, loaded via process.getBuiltinModule only when actually running on Node)
  */
 export function createKapomReport<T>(config: KapomReportInput<T>): KapomReport {
-  const { blocks, engineOptions, documentOptions } = resolveReportConfig(config);
+  const { blocks, engineOptions, documentOptions, metadata } = resolveReportConfig(config);
 
   const doc = new jsPDF(documentOptions);
+  applyDocumentMetadata(doc, metadata, documentOptions?.encryption !== undefined);
   const engine = new RenderEngine(doc, engineOptions);
   engine.render(blocks.map((node) => createBlock(node)));
   engine.finalize();

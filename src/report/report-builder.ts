@@ -93,11 +93,14 @@ export class KapomReportBuilder<T = unknown> {
   private readonly bodyBlocks: ReportNodeInput<T>[] = [];
   private readonly summaryBlocks: ReportNodeInput<T>[] = [];
   private readonly options: Partial<KapomReportBaseOptions> = {};
+  /** the first plain-string title — also the PDF's own title unless `.metadata()` sets one */
+  private titleText: string | undefined;
 
   // ── flow + once sections (methods, chainable) ─────────────────
   /** report title (once, first page) — a plain string becomes a `reportTitle` text + spacer; a node is prepended as-is */
   title(block: string | ReportNodeInput<T>): this {
     if (typeof block === 'string') {
+      this.titleText ??= block;
       this.titleBlocks.push(...reportTitleBlocks(block));
     } else {
       this.titleBlocks.push(block);
@@ -170,6 +173,13 @@ export class KapomReportBuilder<T = unknown> {
     return this;
   }
 
+  /** the PDF's own properties (title/author/…), as a viewer shows them — `title` defaults to a plain-string `.title()` */
+  metadata(metadata: Opt<'metadata'>): this {
+    this.options.metadata = metadata;
+
+    return this;
+  }
+
   font(config: Opt<'font'>): this {
     this.options.font = config;
 
@@ -210,6 +220,7 @@ export class KapomReportBuilder<T = unknown> {
 
     return {
       ...this.options,
+      ...(this.titleText !== undefined ? { metadata: { title: this.titleText, ...this.options.metadata } } : {}),
       ...(pageHeader !== undefined ? { pageHeader } : {}),
       ...(pageFooter !== undefined ? { pageFooter } : {}),
       blocks,

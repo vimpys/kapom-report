@@ -1,6 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import type { CursorState, RenderContext } from './context';
 import { KapomError } from './errors';
+import { toUtf16Bytes } from './pdf-text-string';
 import { normalizeText } from './text-normalizer';
 
 /** PDF bookmarks — the clickable outline a viewer shows in its sidebar, built from the report's own structure */
@@ -108,17 +109,6 @@ interface PdfInternals {
   getVerticalCoordinateString(y: number): string;
   /** returns the identity function when the document isn't encrypted */
   getEncryptor(objectId: number): (data: string) => string;
-}
-
-/** a PDF text string as UTF-16BE bytes, one char per byte (what jsPDF's encryptor takes) */
-function toUtf16Bytes(text: string): string {
-  let bytes = '\u00fe\u00ff';
-  for (let i = 0; i < text.length; i += 1) {
-    const unit = text.charCodeAt(i);
-    bytes += String.fromCharCode(unit >> 8, unit & 0xff);
-  }
-
-  return bytes;
 }
 
 function toHexString(bytes: string): string {

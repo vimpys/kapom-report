@@ -5,6 +5,7 @@ import type { BookmarkInput } from '../core/bookmark';
 import { KapomError } from '../core/errors';
 import type { NumericStrategy } from '../numeric/numeric-strategy';
 import type { PageMargins } from '../core/context';
+import type { DocumentMetadata } from '../core/document-metadata';
 import type { PageBand, PageBandLike } from '../core/page-band';
 import type { PageNumberInput } from '../core/page-number';
 import type { WatermarkInput } from '../core/watermark';
@@ -85,6 +86,8 @@ export interface KapomReportBaseOptions {
   bookmarks?: BookmarkInput;
   /** passed straight into `new jsPDF(options)` — orientation/format/unit etc. (omit = jsPDF's own default, a4/portrait/mm) */
   document?: jsPDFOptions;
+  /** the PDF's own properties (title/author/…), as a viewer shows them — `title` defaults to the report's title */
+  metadata?: DocumentMetadata;
 }
 
 export interface KapomReportConfig<T> extends KapomReportBaseOptions {
@@ -130,6 +133,7 @@ export interface ResolvedReportConfig<T> {
   blocks: readonly ReportNodeInput<T>[];
   engineOptions: RenderEngineOptions;
   documentOptions: jsPDFOptions | undefined;
+  metadata: DocumentMetadata;
 }
 
 function isColumnGroupInput<T>(input: KapomColumnInput<T>): input is KapomColumnGroupInput<T> {
@@ -230,12 +234,14 @@ export function resolveReportConfig<T>(config: KapomReportInput<T>): ResolvedRep
   const documentOptions = config.document;
 
   if (isBlocksConfig(config)) {
-    return { blocks: config.blocks, engineOptions, documentOptions };
+    return { blocks: config.blocks, engineOptions, documentOptions, metadata: { ...config.metadata } };
   }
 
   const tableNode = resolveTableNode(config);
   const blocks: ReportNode<T>[] =
     config.title !== undefined ? [...reportTitleBlocks(config.title), tableNode] : [tableNode];
 
-  return { blocks, engineOptions, documentOptions };
+  const metadata = { ...(config.title !== undefined ? { title: config.title } : {}), ...config.metadata };
+
+  return { blocks, engineOptions, documentOptions, metadata };
 }
