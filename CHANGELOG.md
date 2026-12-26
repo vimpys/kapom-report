@@ -7,9 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+### Breaking
+
+- **Low-level exports moved to `kapom-report/advanced`.** The main entry now holds only what authoring a report needs: `createKapomReport` / `reportBuilder`, the node tree, columns, theme, fonts, page frame, formatting and errors. The render engine and cursor, block classes, table pipeline, config resolvers and plugin API moved; nothing was removed or renamed. If you only use the facade, there is nothing to change. Otherwise update the import path:
+
+  ```ts
+  // before
+  import { registerBlockType, type MeasurableBlock, type RenderContext } from 'kapom-report';
+  // after
+  import { registerBlockType, type MeasurableBlock, type RenderContext } from 'kapom-report/advanced';
+  ```
+
+- **Some input that used to render now throws**: non-numeric values in numeric columns, plain objects in a data column, fixed column widths wider than the page, and invalid theme colours. Each one previously produced a wrong PDF without any error. Details below.
+
 ### Fixed
 
-- **Plugin blocks now work for CJS consumers.** The block registry lived in module scope, and the CJS build embeds a copy of it in each entry point, so a type registered via `registerBlockType` (from `kapom-report/advanced`) was invisible to `createKapomReport` (from the main entry) and every plugin block threw `Block type '…' is not registered` under `require()`. The registry is now shared across every copy in the process, which also covers a consumer who ends up with two copies of the package installed, or who mixes the ESM and CJS builds. ESM was never affected.
+- **Plugin blocks are visible across copies of the package.** The block registry lived in module scope, so a type registered through one copy was unknown to another: two installed versions, or the ESM and CJS builds mixed in one process, failed with `Block type '…' is not registered`. The registry is now shared across every copy in the process.
 - **A bad numeric value no longer prints as `NaN`.** `Decimalish` accepts strings (mysql2/pg return `DECIMAL` columns as strings), and the boundary only checked the type — so `'N/A'`, `'-'` or a pre-formatted `'1,234.00'` reached the page as a literal `NaN` inside a total, and `''` silently counted as a real `0`. Every value entering arithmetic or number formatting is now validated, including the `computed` / `runningTotal` paths that previously bypassed the check entirely.
 - A custom `aggregate` function returning a non-numeric string (`() => 'n/a'`) used to render as `NaN`; it is now printed verbatim, as the deliberate placeholder it reads as.
 - **Column `width`s that don't fit no longer overflow the page silently.** Only auto-width columns are ever scaled, so once the fixed widths alone filled the content area the table was simply drawn past the right margin, with no error from this library or from AutoTable.
@@ -17,16 +32,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `nested` resolver that never bottoms out used to fail as a bare `Maximum call stack size exceeded` from deep inside measure; it now throws a `KapomError` naming the cause once nesting passes 10 levels.
 - Two stale error messages: the Thai font guard pointed at `summaryLabel`/`footerLabel` defaults that became English in 0.1.x, and an unregistered block type pointed at a file that isn't published. The latter now lists the types that *are* registered.
 - **Float noise no longer shows up as an off-by-one-cent.** `3 × 1.115` is 3.3449999999999998 in binary floating point, so an amount column printed `3.34` where every hand calculation and spreadsheet says `3.35`. Values are now snapped a few decimal places past what's displayed before formatting, which removes the artifact without touching any digit you asked to see (and without touching stored values or anything a `NumericStrategy` computed). Exact decimal arithmetic remains available by supplying your own `numeric` strategy.
+- A plain object in a data column printed the literal `[object Object]`; it now throws a `KapomError` naming the column and row. Values with their own text form (dates, arrays, decimal objects) render as before.
 - Theme colours are validated and copied. An out-of-range or non-numeric channel was silently clamped by jsPDF (a wrong-coloured report you only notice in print), and a resolved theme held onto the caller's array, so mutating it later changed the report's colours mid-flight.
 
 ### Changed
 
+- **Columns declared as numeric are right-aligned by default**: `rowNumber`, `computed`, `runningTotal`, and data columns that set `numberFormat`. An explicit `align` still wins, so set `align: 'left'` to keep the old look.
 - A value that cannot be parsed as a finite number now throws a `KapomError` naming the column and row instead of rendering. If your data legitimately contains blanks or placeholders in a numeric column, map them before passing the data in (`price: row.price ?? 0`), or use a `formatter` on that column to control the display yourself. `aggregate: 'count'` is unaffected — it never reads the values, so counting a text column still works.
 - Fixed column widths that exceed the content area now throw a `KapomLayoutError` reporting the totals. Widths that exactly fill it are still fine when *every* column is fixed, and an error when an auto-width column is left with no room.
 - `GroupResolver.keepTogether` is the exported `KeepTogetherPolicy` interface rather than an inline anonymous type, so callers can name it. Structurally identical — no change to how it's written.
 
 ### Added
 
+- `KeepTogetherPolicy` type, exported from the main entry.
 - `hasBlockType(type)` and `isFiniteDecimalish(value)`, exported from `kapom-report/advanced` — check a block-type name before registering it (instead of catching the duplicate-name throw), and test a value against the numeric boundary without throwing.
 - `kapom-report/advanced` now exports the composite block classes (`BoxBlock`, `RowBlock`, `KeyValueBlock`, `BottomAnchorBlock`) with their constructor option types, plus what authoring a composite block actually requires: `deriveMeasureContext`, `measureBlocksHeight`, `buildConfinedContext`, `applyTextStyle`, `lineHeightOf`, `splitTextLines`, `measureTextBlockHeight`, and `assertFixedWidthsFit`.
 
