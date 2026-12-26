@@ -1,5 +1,5 @@
 import type { MeasurableBlock, MeasureContext, RenderContext } from '../core/context';
-import { deriveMeasureContext, measureBlocksHeight } from '../core/measure-context';
+import { deriveMeasureContext, measureBlocksHeight, measureBlocksStartHeight } from '../core/measure-context';
 
 /**
  * composite: renders children in order — measureHeight sums recursively (in case a stack nests
@@ -13,6 +13,10 @@ export class StackBlock implements MeasurableBlock {
 
   measureHeight(ctx: MeasureContext): number {
     return measureBlocksHeight(this.children, ctx);
+  }
+
+  minStartHeight(ctx: MeasureContext): number {
+    return measureBlocksStartHeight(this.children, ctx);
   }
 
   render(ctx: RenderContext): void {

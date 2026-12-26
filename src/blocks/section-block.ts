@@ -21,6 +21,10 @@ export class SectionBlock implements MeasurableBlock {
     return this.stack.measureHeight(ctx);
   }
 
+  minStartHeight(ctx: MeasureContext): number {
+    return this.stack.minStartHeight(ctx);
+  }
+
   render(ctx: RenderContext): void {
     if (this.breakBefore) {
       ctx.forcePageBreak();

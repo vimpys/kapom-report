@@ -25,6 +25,7 @@ import {
   visibleColumns,
 } from '../table/column-resolver';
 import { assertFixedWidthsFit, computeColumnWidths } from '../table/column-width';
+import { splitGroups } from '../table/group-resolver';
 import type { GroupTreeNode } from '../table/group-tree';
 import {
   buildGroupTree,
@@ -43,6 +44,14 @@ import { TableStyleResolver } from './table-style-resolver';
 const ESTIMATED_ROW_HEIGHT_RATIO = 1.9;
 /** group header band height as a ratio of line-height */
 const GROUP_BAND_HEIGHT_RATIO = 1.6;
+
+/**
+ * Body rows that must fit under a table's header for it to start on the current page. AutoTable only
+ * checks that the header itself fits, so without this a header could be left alone at the page
+ * bottom; two rows rather than one because heights here are single-line estimates, and the second
+ * row is the slack for a first row that wraps.
+ */
+const MIN_START_ROWS = 2;
 
 /**
  * How deep master-detail tables may nest before it's treated as a mistake. `nested(row)` builds the
@@ -120,6 +129,8 @@ interface TotalRowStyle {
 /** a table shape's paired height-estimate + render — selected once by TableBlock.layout() */
 interface TableLayout {
   measure(ctx: MeasureContext): number;
+  /** room needed to begin — see TableBlock.minStartHeight */
+  measureStart(ctx: MeasureContext): number;
   render(ctx: RenderContext): void;
 }
 
@@ -177,13 +188,22 @@ export class TableBlock<T> implements MeasurableBlock {
   }
 
   /**
-   * An estimate, not an exact figure — used only to decide whether to break before starting the
-   * table (wrapping within cells / the real style is only known once AutoTable draws); a table
-   * longer than a page already paginates itself within AutoTable, so the engine doesn't need to
-   * know the real height.
+   * An estimate, not an exact figure — wrapping within cells and the real style are only known once
+   * AutoTable draws. Whether to break before the table is minStartHeight's question, not this one.
    */
   measureHeight(ctx: MeasureContext): number {
     return this.layout().measure(ctx);
+  }
+
+  /**
+   * A table paginates itself, so it only needs room for its header and first rows. Without this the
+   * engine reserved the whole table, and one longer than the space left was pushed to a fresh page —
+   * leaving the report title alone on page 1.
+   */
+  minStartHeight(ctx: MeasureContext): number {
+    const layout = this.layout();
+
+    return Math.min(layout.measureStart(ctx), layout.measure(ctx));
   }
 
   render(ctx: RenderContext): void {
@@ -198,19 +218,35 @@ export class TableBlock<T> implements MeasurableBlock {
    */
   private layout(): TableLayout {
     if (this.node.data.length === 0) {
-      return { measure: (ctx) => this.measureNoData(ctx), render: (ctx) => this.renderNoData(ctx) };
+      return {
+        measure: (ctx) => this.measureNoData(ctx),
+        measureStart: (ctx) => this.measureNoData(ctx),
+        render: (ctx) => this.renderNoData(ctx),
+      };
     }
 
     if (this.node.nested) {
-      return { measure: (ctx) => this.measureNested(ctx), render: (ctx) => this.renderNested(ctx) };
+      return {
+        measure: (ctx) => this.measureNested(ctx),
+        measureStart: (ctx) => this.measureNestedStart(ctx),
+        render: (ctx) => this.renderNested(ctx),
+      };
     }
 
     const group = this.node.group;
     if (group) {
-      return { measure: (ctx) => this.measureGrouped(ctx, group), render: (ctx) => this.renderGrouped(ctx, group) };
+      return {
+        measure: (ctx) => this.measureGrouped(ctx, group),
+        measureStart: (ctx) => this.measureGroupedStart(ctx, group),
+        render: (ctx) => this.renderGrouped(ctx, group),
+      };
     }
 
-    return { measure: (ctx) => this.measureFlat(ctx), render: (ctx) => this.renderFlat(ctx) };
+    return {
+      measure: (ctx) => this.measureFlat(ctx),
+      measureStart: (ctx) => this.measureFlatStart(ctx),
+      render: (ctx) => this.renderFlat(ctx),
+    };
   }
 
   /** the shared height inputs for the measure strategies — all from a single 'X' line-height (measureHeight has no doc, so measureText not lineHeightOf) */
@@ -242,6 +278,13 @@ export class TableBlock<T> implements MeasurableBlock {
     return (headRows + this.node.data.length + footRows) * rowHeight;
   }
 
+  /** the foot counts too: AutoTable repeats it on every page, so it takes room on the first one */
+  private measureFlatStart(ctx: MeasureContext): number {
+    const { rowHeight, footRows, headRows } = this.measureBasis(ctx);
+
+    return (headRows + MIN_START_ROWS + footRows) * rowHeight;
+  }
+
   /**
    * grouped: every group at every level has a band + subtotal (if there's an aggregate); a leaf
    * segment has its own head. countGroupBands counts across every level of the subGroup chain.
@@ -255,6 +298,23 @@ export class TableBlock<T> implements MeasurableBlock {
       this.node.data.length * rowHeight +
       footRows * rowHeight
     );
+  }
+
+  /** the first group's bands at every level, then its head and the rows its keepTogether asks for — what requiredSpaceFor reserves at render */
+  private measureGroupedStart(ctx: MeasureContext, group: GroupResolver<T>): number {
+    const { rowHeight, bandHeight, headRows } = this.measureBasis(ctx);
+    let resolver = group;
+    let rows = splitGroups(this.node.data, resolver)[0]?.rows ?? [];
+    let bands = 1;
+    while (resolver.subGroup) {
+      resolver = resolver.subGroup;
+      rows = splitGroups(rows, resolver)[0]?.rows ?? [];
+      bands += 1;
+    }
+
+    const bodyRows = Math.min(resolver.keepTogether?.minRowsWithHeader ?? 1, rows.length);
+
+    return bands * bandHeight + (headRows + bodyRows) * rowHeight;
   }
 
   /**
@@ -275,6 +335,20 @@ export class TableBlock<T> implements MeasurableBlock {
     }
 
     return height + footRows * rowHeight;
+  }
+
+  /** a first row with a detail table keeps that detail's own header and first rows with it */
+  private measureNestedStart(ctx: MeasureContext): number {
+    const { rowHeight, headRows } = this.measureBasis(ctx);
+    const child = this.resolveNestedChildren()[0];
+    if (!child) return (headRows + MIN_START_ROWS) * rowHeight;
+
+    if ((this.node.nestedLayout ?? DEFAULT_NESTED_LAYOUT) === 'below') {
+      return (headRows + 1) * rowHeight + child.minStartHeight(ctx);
+    }
+
+    // stacked: master head + identity + child head reprint as one block — see renderStackedBlock
+    return (3 + Math.min(MIN_START_ROWS, child.node.data.length)) * rowHeight;
   }
 
   // ── No-Data fallback (empty data) ────────────────────────────────────────

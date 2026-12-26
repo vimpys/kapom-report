@@ -14,6 +14,27 @@ export function measureBlocksHeight(
 }
 
 /**
+ * The room a sequence of blocks needs before its first page break — the sequence version of
+ * MeasurableBlock.minStartHeight. Everything up to the first child that can split itself has to fit
+ * (so a heading stays with the table under it), plus what that child needs to start. With no such
+ * child this is the full height: a short group of text still moves to the next page as one piece.
+ */
+export function measureBlocksStartHeight(
+  blocks: readonly MeasurableBlock[],
+  ctx: MeasureContext,
+): number {
+  let height = 0;
+  for (const block of blocks) {
+    const full = block.measureHeight(ctx);
+    const start = block.minStartHeight?.(ctx) ?? full;
+    height += start;
+    if (start < full) break;
+  }
+
+  return height;
+}
+
+/**
  * Builds a MeasureContext from an existing RenderContext — used by composite blocks
  * (stack/section) that need to measure each child "in the middle of" rendering, to do
  * per-child ensureSpace the same way the engine's render loop does for top-level blocks

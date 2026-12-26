@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A long table starts right where it is, instead of on the next page.** The engine reserved room for the whole table before starting it, so one longer than the space left was pushed to a fresh page: a title followed by a long table left page 1 empty except for the title. A table now needs room only for its header and first rows. The same goes for a table inside a section or stack, and a heading there stays with the table below it. **Existing reports may paginate differently**, usually with fewer pages.
 - **Plugin blocks are visible across copies of the package.** The block registry lived in module scope, so a type registered through one copy was unknown to another: two installed versions, or the ESM and CJS builds mixed in one process, failed with `Block type '…' is not registered`. The registry is now shared across every copy in the process.
 - **A bad numeric value no longer prints as `NaN`.** `Decimalish` accepts strings (mysql2/pg return `DECIMAL` columns as strings), and the boundary only checked the type — so `'N/A'`, `'-'` or a pre-formatted `'1,234.00'` reached the page as a literal `NaN` inside a total, and `''` silently counted as a real `0`. Every value entering arithmetic or number formatting is now validated, including the `computed` / `runningTotal` paths that previously bypassed the check entirely.
 - A custom `aggregate` function returning a non-numeric string (`() => 'n/a'`) used to render as `NaN`; it is now printed verbatim, as the deliberate placeholder it reads as.
@@ -46,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `KeepTogetherPolicy` type, exported from the main entry.
 - `hasBlockType(type)` and `isFiniteDecimalish(value)`, exported from `kapom-report/advanced` — check a block-type name before registering it (instead of catching the duplicate-name throw), and test a value against the numeric boundary without throwing.
-- `kapom-report/advanced` now exports the composite block classes (`BoxBlock`, `RowBlock`, `KeyValueBlock`, `BottomAnchorBlock`) with their constructor option types, plus what authoring a composite block actually requires: `deriveMeasureContext`, `measureBlocksHeight`, `buildConfinedContext`, `applyTextStyle`, `lineHeightOf`, `splitTextLines`, `measureTextBlockHeight`, and `assertFixedWidthsFit`.
+- `kapom-report/advanced` now exports the composite block classes (`BoxBlock`, `RowBlock`, `KeyValueBlock`, `BottomAnchorBlock`) with their constructor option types, plus what authoring a composite block actually requires: `deriveMeasureContext`, `measureBlocksHeight`, `buildConfinedContext`, `applyTextStyle`, `lineHeightOf`, `splitTextLines`, `measureTextBlockHeight`, `measureBlocksStartHeight`, and `assertFixedWidthsFit`.
 
 ## [0.1.2] - 2026-07-21
 
