@@ -13,10 +13,10 @@
  *
  * Run with `npm run check:browser`; CI runs it after the build.
  */
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { build as bundleWithEsbuild } from 'esbuild';
 
 const root = process.cwd();
 const dist = join(root, 'dist', 'index.js');
@@ -48,22 +48,19 @@ try {
 
   const bundle = join(work, 'bundle.mjs');
   try {
-    execFileSync(
-      process.execPath,
-      [
-        join(root, 'node_modules', 'esbuild', 'bin', 'esbuild'),
-        entry,
-        '--bundle',
-        '--platform=browser',
-        '--format=esm',
-        '--external:jspdf',
-        '--external:jspdf-autotable',
-        `--outfile=${bundle}`,
-      ],
-      { encoding: 'utf8', stdio: 'pipe' },
-    );
+    // the JS API, not `node esbuild/bin/esbuild`: on Linux and macOS esbuild's install step replaces
+    // that file with the native binary, which Node cannot run — so it only ever worked on Windows
+    await bundleWithEsbuild({
+      entryPoints: [entry],
+      bundle: true,
+      platform: 'browser',
+      format: 'esm',
+      external: ['jspdf', 'jspdf-autotable'],
+      outfile: bundle,
+      logLevel: 'silent',
+    });
   } catch (error) {
-    fail('esbuild could not bundle dist/ for the browser platform', error.stderr || error.stdout);
+    fail('esbuild could not bundle dist/ for the browser platform', error instanceof Error ? error.message : String(error));
   }
 
   // build จริงผ่าน bundle — ถ้า tree-shaking ตัดการลงทะเบียน block ทิ้ง ตรงนี้จะ throw "is not registered"
