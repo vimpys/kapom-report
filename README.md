@@ -123,6 +123,18 @@ reportBuilder<Person>()
   .save('report.pdf');
 ```
 
+### PDF bookmarks
+
+Long reports are easier to move around with an outline in the PDF viewer's sidebar. Turn it on and every section and group band becomes an entry, nested the way the report is:
+
+```ts
+createKapomReport({ columns, data, group: ['region', 'category'], bookmarks: true });
+
+reportBuilder().bookmarks({ groupDepth: 1 }); // outermost groups only (0 = sections only)
+```
+
+A section's entry is titled by its `name`; set `bookmark: 'Sales'` on the section to change it, or `bookmark: false` to leave it out. Groups use their band text. Detail tables in a master-detail report add no entries.
+
 ## Design
 
 The library follows **progressive disclosure** everywhere a config exists:
@@ -138,6 +150,7 @@ Everything ultimately compiles to the same `ReportNode` tree, which is the singl
 - **Blocks**: text, spacer, divider, image, table (flat + grouped + nested groups), signature, stack/section (composite layout), a raw escape hatch for custom drawing
 - **Table features**: row numbers, computed columns, running totals, aggregates (sum/avg/count/min/max/custom), per-group or grand-total subtotals, ready-made colour themes (9 presets + custom palette), zebra striping, conditional row styles, column-level style overrides
 - **Page composition**: repeating page header/footer bands, anchored system fields (`{pageNumber}`, `{totalPages}`, `{date}`, ...), watermarks, a `ReportRegistry` for composing multi-section reports
+- **PDF bookmarks**: `bookmarks: true` turns sections and groups into a clickable outline in the viewer's sidebar
 - **Universal**: the core renders in Node and the browser (bundler-friendly, no static `node:` imports outside the Node I/O boundary)
 - **Strict TypeScript**: no `any`, `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes` clean
 

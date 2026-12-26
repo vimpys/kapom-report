@@ -130,6 +130,7 @@ export {
 } from './core/watermark';
 export type { PageNumberPosition, PageNumberOptions, PageNumberInput } from './core/page-number';
 export { DEFAULT_PAGE_NUMBER_POSITION, DEFAULT_PAGE_NUMBER_FORMAT } from './core/page-number';
+export type { BookmarkInput, BookmarkOptions } from './core/bookmark';
 export type { Anchor, AnchoredBandOptions } from './core/anchor';
 export { DEFAULT_ANCHOR_FONT_SIZE, createAnchoredBand } from './core/anchor';
 export type { SystemFieldValues } from './core/system-field';

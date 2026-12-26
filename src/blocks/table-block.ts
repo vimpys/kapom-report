@@ -1,5 +1,6 @@
 import { autoTable } from 'jspdf-autotable';
 import type { RowInput, Styles, UserOptions } from 'jspdf-autotable';
+import { withoutBookmarks } from '../core/bookmark';
 import type { MeasurableBlock, MeasureContext, RenderContext } from '../core/context';
 import { applyTextStyle, drawText } from '../core/draw-text';
 import { KapomError } from '../core/errors';
@@ -617,7 +618,7 @@ export class TableBlock<T> implements MeasurableBlock {
     childWidth: number,
   ): void {
     const childCtx: RenderContext = {
-      ...ctx,
+      ...withoutBookmarks(ctx), // one detail table per row — its groups would bury the report's own structure
       margins: {
         ...ctx.margins,
         left: ctx.margins.left + indentX,
@@ -767,40 +768,42 @@ export class TableBlock<T> implements MeasurableBlock {
     for (const node of tree) {
       // keep-together: the band (+ any child bands nested below it) + head + the first N rows must all land on the same page
       ctx.ensureSpace(this.requiredSpaceFor(node, shared.bandHeight, shared.rowEstimate));
-      this.drawGroupBand(ctx, node.label, shared.bandHeight, node.depth);
+      ctx.bookmark({ title: node.label, groupLevel: node.depth }, () => {
+        this.drawGroupBand(ctx, node.label, shared.bandHeight, node.depth);
 
-      if (node.children) {
-        this.renderGroupTree(ctx, node.children, shared);
-        // a non-leaf subtotal has no segment to attach a foot to — drawn as a separate single row instead
-        if (node.foot) {
-          this.renderSingleTotalRow(ctx, {
-            foot: node.foot,
-            labelIndex: shared.labelIndex,
-            columnStyles: shared.columnStyles,
-            aligns: shared.aligns,
-            rowEstimate: shared.rowEstimate,
-            style: {
-              token: ctx.typography.groupFooter,
-              fillColor: ctx.theme.bandFill,
-              textColor: ctx.theme.onBand,
-            },
-          });
+        if (node.children) {
+          this.renderGroupTree(ctx, node.children, shared);
+          // a non-leaf subtotal has no segment to attach a foot to — drawn as a separate single row instead
+          if (node.foot) {
+            this.renderSingleTotalRow(ctx, {
+              foot: node.foot,
+              labelIndex: shared.labelIndex,
+              columnStyles: shared.columnStyles,
+              aligns: shared.aligns,
+              rowEstimate: shared.rowEstimate,
+              style: {
+                token: ctx.typography.groupFooter,
+                fillColor: ctx.theme.bandFill,
+                textColor: ctx.theme.onBand,
+              },
+            });
+          }
+
+          return;
         }
 
-        continue;
-      }
-
-      this.runSegmentTable(ctx, {
-        head: shared.head,
-        body: node.body ?? [],
-        foot: node.foot,
-        labelIndex: shared.labelIndex,
-        columnStyles: shared.columnStyles,
-        aligns: shared.aligns,
-        columns: shared.columns,
-        rows: node.rows,
-        footToken: ctx.typography.groupFooter,
-        perPage: shared.perPage,
+        this.runSegmentTable(ctx, {
+          head: shared.head,
+          body: node.body ?? [],
+          foot: node.foot,
+          labelIndex: shared.labelIndex,
+          columnStyles: shared.columnStyles,
+          aligns: shared.aligns,
+          columns: shared.columns,
+          rows: node.rows,
+          footToken: ctx.typography.groupFooter,
+          perPage: shared.perPage,
+        });
       });
     }
   }

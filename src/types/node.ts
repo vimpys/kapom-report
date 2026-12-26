@@ -271,6 +271,8 @@ export interface SectionNode<T> {
   children: readonly ReportNodeInput<T>[];
   /** always force a new page before this section (no-op if the cursor is already at the top of a page) — a page-break policy between sections */
   breakBefore?: boolean;
+  /** this section's title in the PDF bookmarks (when the report turns `bookmarks` on) — default `name`; `false` leaves the section out */
+  bookmark?: string | false;
 }
 
 /**

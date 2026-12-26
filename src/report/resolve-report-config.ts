@@ -1,6 +1,7 @@
 import type { jsPDFOptions } from 'jspdf';
 import { createBlock } from '../blocks/create-block';
 import { assertConfinedChildAllowed } from '../blocks/row-block';
+import type { BookmarkInput } from '../core/bookmark';
 import { KapomError } from '../core/errors';
 import type { NumericStrategy } from '../numeric/numeric-strategy';
 import type { PageMargins } from '../core/context';
@@ -80,6 +81,8 @@ export interface KapomReportBaseOptions {
   watermark?: WatermarkInput;
   /** a lightweight page-number annotation drawn inside the page margin — doesn't reduce content area (unlike pageHeader/pageFooter); `true` for the default (bottom-left), a position string, or a full object */
   pageNumber?: PageNumberInput;
+  /** clickable PDF bookmarks (the viewer's sidebar) built from sections and groups — `true` for all of them, `{ groupDepth }` to limit the group levels; default off */
+  bookmarks?: BookmarkInput;
   /** passed straight into `new jsPDF(options)` — orientation/format/unit etc. (omit = jsPDF's own default, a4/portrait/mm) */
   document?: jsPDFOptions;
 }
@@ -208,6 +211,7 @@ function resolveEngineOptions(config: KapomReportBaseOptions): RenderEngineOptio
     ...(config.pageFooter !== undefined ? { pageFooter: resolveBand(config.pageFooter) } : {}),
     ...(config.watermark !== undefined ? { watermark: config.watermark } : {}),
     ...(config.pageNumber !== undefined ? { pageNumber: config.pageNumber } : {}),
+    ...(config.bookmarks !== undefined ? { bookmarks: config.bookmarks } : {}),
   };
 }
 

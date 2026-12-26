@@ -50,6 +50,7 @@ export function buildSectionRegistry(sales: Sale[], expenses: Expense[]): Report
   registry.register('sales', (ctx): SectionNode<Sale> => ({
     type: 'section',
     name: 'sales',
+    bookmark: 'Sales', // sidebar title — defaults to `name`
     children: [
       { content: `Sales — ${ctx.period}`, role: 'sectionHeading' },
       { type: 'spacer', height: 3 },
@@ -61,6 +62,7 @@ export function buildSectionRegistry(sales: Sale[], expenses: Expense[]): Report
   registry.register('expenses', (ctx): SectionNode<Expense> => ({
     type: 'section',
     name: 'expenses',
+    bookmark: 'Expenses',
     breakBefore: true,
     children: [
       { content: `Expenses — ${ctx.period}`, role: 'sectionHeading' },

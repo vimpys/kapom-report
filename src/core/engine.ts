@@ -14,6 +14,8 @@ import type {
   PageMargins,
   RenderContext,
 } from './context';
+import type { BookmarkInput } from './bookmark';
+import { BookmarkCollector, resolveBookmarks, withoutBookmarks } from './bookmark';
 import { buildConfinedContext } from './confined-context';
 import { PdfCursor } from './cursor';
 import { drawText } from './draw-text';
@@ -50,6 +52,8 @@ export interface RenderEngineOptions {
    * (bottom-left, '{pageNumber} / {totalPages}'), a position string shorthand, or a full object
    */
   pageNumber?: PageNumberInput;
+  /** PDF bookmarks (the viewer's sidebar outline) from sections and group bands — off by default; written at finalize() */
+  bookmarks?: BookmarkInput;
 }
 
 /** in the doc's units — 15 suits a doc in mm (jsPDF's default); a doc in pt units should override this */
@@ -104,6 +108,7 @@ export class RenderEngine {
   private readonly footerHeight: number;
   private readonly watermark: Watermark | undefined;
   private readonly pageNumber: ReturnType<typeof resolvePageNumber>;
+  private readonly bookmarks: BookmarkCollector | undefined;
   /** the report's default font family — passed to the watermark so it never inherits ambient font state */
   private defaultFontFamily = 'helvetica';
 
@@ -142,6 +147,9 @@ export class RenderEngine {
         this.doc.addPage();
       },
     });
+
+    const bookmarkOptions = resolveBookmarks(options.bookmarks);
+    this.bookmarks = bookmarkOptions && new BookmarkCollector(bookmarkOptions, this.cursor);
   }
 
   /** a block band with no explicit height = auto-measured (sum of its blocks); otherwise the given height */
@@ -200,17 +208,26 @@ export class RenderEngine {
       typography: this.typography,
       theme: this.theme,
       advanceY: (amount) => {
+        this.bookmarks?.settle();
         this.cursor.advanceY(amount);
       },
       ensureSpace: (requiredHeight) => {
         this.cursor.ensureSpace(requiredHeight);
       },
       syncCursor: (pageIndex, y) => {
+        this.bookmarks?.settle();
         this.cursor.syncTo(pageIndex, y);
       },
       forcePageBreak: () => {
         if (!this.cursor.isAtTopOfPage) {
           this.cursor.breakPage();
+        }
+      },
+      bookmark: (target, renderContent) => {
+        if (this.bookmarks) {
+          this.bookmarks.add(target, renderContent);
+        } else {
+          renderContent?.();
         }
       },
     };
@@ -221,9 +238,11 @@ export class RenderEngine {
    * render() has finished (the band is drawn now rather than on page-break, because AutoTable
    * creates pages of its own, bypassing our onPageBreak — iterating every page in the real doc
    * at the end covers every page no matter who created it, and pageCount is known by then).
-   * No-op if there's no band; safe to call even without one — the facade/user can always call it.
+   * Also writes the bookmark outline, whose entries are only complete by now.
+   * No-op if there's nothing to add; safe to call regardless — the facade/user can always call it.
    */
   finalize(): void {
+    this.bookmarks?.writeTo(this.doc);
     if (!this.pageHeader && !this.pageFooter && !this.watermark && !this.pageNumber) return;
 
     const pageCount = this.doc.getNumberOfPages();
@@ -231,7 +250,7 @@ export class RenderEngine {
     const currentPage = this.doc.getCurrentPageInfo().pageNumber;
     // the render context is stable across pages here (a confined band re-pins the cursor per call,
     // and setPage drives which page the shared doc draws to) — build it once, not per band per page
-    const baseCtx = this.createRenderContext();
+    const baseCtx = withoutBookmarks(this.createRenderContext());
 
     for (let page = 1; page <= pageCount; page += 1) {
       this.drawPageDecorations(page, pageCount, bandWidth, baseCtx);

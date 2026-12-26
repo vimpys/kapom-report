@@ -144,6 +144,13 @@ export class KapomReportBuilder<T = unknown> {
     return this;
   }
 
+  /** clickable PDF bookmarks from sections and groups — `.bookmarks()` for all of them, `{ groupDepth }` to limit the group levels */
+  bookmarks(input: Opt<'bookmarks'> = true): this {
+    this.options.bookmarks = input;
+
+    return this;
+  }
+
   watermark(input: Opt<'watermark'>): this {
     this.options.watermark = input;
 

@@ -2,9 +2,8 @@ import type { MeasurableBlock, MeasureContext, RenderContext } from '../core/con
 import { StackBlock } from './stack-block';
 
 /**
- * Identical to StackBlock in every way (renders children in order) but keeps a `name` around
- * for reference — not used during rendering itself (awaits the Report Registry selecting a
- * section by name)
+ * Identical to StackBlock in every way (renders children in order) but keeps a `name` around —
+ * the Report Registry selects a section by it, and it titles the section's bookmark by default
  */
 export class SectionBlock implements MeasurableBlock {
   private readonly stack: StackBlock;
@@ -13,6 +12,8 @@ export class SectionBlock implements MeasurableBlock {
     readonly name: string,
     children: readonly MeasurableBlock[],
     private readonly breakBefore: boolean = false,
+    /** bookmark title — `false` adds no entry for this section */
+    private readonly bookmark: string | false = name,
   ) {
     this.stack = new StackBlock(children);
   }
@@ -30,6 +31,8 @@ export class SectionBlock implements MeasurableBlock {
       ctx.forcePageBreak();
     }
 
-    this.stack.render(ctx);
+    ctx.bookmark({ title: this.bookmark || '' }, () => {
+      this.stack.render(ctx);
+    });
   }
 }

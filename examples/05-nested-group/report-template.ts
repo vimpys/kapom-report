@@ -43,6 +43,7 @@ export function buildBranchSales(branchSales: BranchSale[]): KapomReport {
   const report = reportBuilder<BranchSale>()
     .font(fontConfig)
     .title('Branch Sales — nested group, region → category')
+    .bookmarks() // region → category as a clickable outline in the PDF viewer's sidebar
     .table({
       columns: [
         // no leading rowNumber — the subtotal label lands on the first empty cell (the first

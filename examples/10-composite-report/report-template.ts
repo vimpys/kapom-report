@@ -6,6 +6,7 @@
  *                    expenses) and injects the same shared context into every builder (see sections.ts)
  *   page frame     — a repeating pageHeader band (logo + company + report metadata + a standing
  *                    note, auto-measured height) + page numbers that don't eat the content area
+ *   bookmarks      — every section becomes a clickable entry in the PDF viewer's sidebar
  *   breakBefore    — the expenses section starts on a fresh page (policy lives in the section)
  *
  * Built with reportBuilder() — the sections from the registry are spread straight into .content().
@@ -77,6 +78,9 @@ export function buildCompanyReport(sales: Sale[], expenses: Expense[], options: 
     .addBlock({ type: 'spacer', height: 2 });
 
   report.pageNumber({ position: 'bottom-center', format: 'Page {pageNumber} of {totalPages}' });
+
+  // sections → the PDF viewer's sidebar outline (each titles its own entry, see sections.ts); demo 05 does the same with groups
+  report.bookmarks();
 
   // the registry composes the sections in order + injects the shared context into each
   report.content(

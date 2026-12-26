@@ -28,6 +28,7 @@ export type { CursorState, MeasureContext, RenderContext, MeasurableBlock } from
  * (stack/row/box) use to size and confine theirs.
  */
 export { deriveMeasureContext, measureBlocksHeight, measureBlocksStartHeight } from './core/measure-context';
+export type { BookmarkTarget } from './core/bookmark';
 export { buildConfinedContext } from './core/confined-context';
 /** drawing text in a custom block: applyTextStyle is drawText's companion (fontSize/font/colour), lineHeightOf tells you how far to advance afterwards */
 export { applyTextStyle } from './core/draw-text';

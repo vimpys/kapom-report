@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **PDF bookmarks** — `bookmarks: true` (or `.bookmarks()` on the builder) turns sections and group bands into a nested, clickable outline in the PDF viewer's sidebar, each entry jumping to the exact spot on its page. `{ groupDepth }` limits how many group levels are listed, and a section's `bookmark` sets its title or leaves it out. Off by default. Works with Thai titles and with encrypted documents.
+- `ctx.bookmark(target, renderContent?)` on `RenderContext`, so a custom block can add its own entries. Code that builds a `RenderContext` by hand needs to supply it.
+
 ## [0.2.0] - 2026-12-26
 
 ### Breaking

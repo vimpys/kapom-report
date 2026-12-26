@@ -66,6 +66,7 @@ export function registerBuiltinBlocks(): void {
       sectionNode.name,
       sectionNode.children.map((child) => createBlock(child)),
       sectionNode.breakBefore ?? false,
+      sectionNode.bookmark,
     );
   });
   registerBlockType('row', (node) => {

@@ -2,6 +2,7 @@ import type { jsPDF } from 'jspdf';
 import type { NumericStrategy } from '../numeric/numeric-strategy';
 import type { ResolvedTheme } from '../theme/theme';
 import type { Typography } from '../types/typography';
+import type { BookmarkTarget } from './bookmark';
 
 export interface PageMargins {
   top: number;
@@ -56,6 +57,12 @@ export interface RenderContext {
    * sections of a Composite Report
    */
   readonly forcePageBreak: () => void;
+  /**
+   * add an entry to the PDF's bookmark outline, pointing at whatever is drawn next; bookmarks added
+   * while `renderContent` runs nest under it. When the report has bookmarks turned off this only
+   * runs `renderContent`, so a block calls it unconditionally
+   */
+  readonly bookmark: (target: BookmarkTarget, renderContent?: () => void) => void;
 }
 
 /**
