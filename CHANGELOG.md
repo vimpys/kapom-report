@@ -7,10 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 ### Added
 
 - **PDF bookmarks** — `bookmarks: true` (or `.bookmarks()` on the builder) turns sections and group bands into a nested, clickable outline in the PDF viewer's sidebar, each entry jumping to the exact spot on its page. `{ groupDepth }` limits how many group levels are listed, and a section's `bookmark` sets its title or leaves it out. Off by default. Works with Thai titles and with encrypted documents.
+- **Document properties** — `metadata: { title, author, subject, keywords, creator }` (or `.metadata()` on the builder). Non-Latin text also reads correctly in password-protected documents, where jsPDF on its own garbles it.
 - `ctx.bookmark(target, renderContent?)` on `RenderContext`, so a custom block can add its own entries. Code that builds a `RenderContext` by hand needs to supply it.
+
+### Changed
+
+- The report's `title` is now also written as the PDF's own title, which viewers show in the window or tab. Override it with `metadata.title`, or pass an empty string to leave it out.
+
+### Docs
+
+- README covers `document: { compress: true }`, which was always available: about 10× smaller for a long text report.
 
 ## [0.2.0] - 2026-12-26
 

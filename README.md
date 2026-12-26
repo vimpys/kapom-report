@@ -135,6 +135,27 @@ reportBuilder().bookmarks({ groupDepth: 1 }); // outermost groups only (0 = sect
 
 A section's entry is titled by its `name`; set `bookmark: 'Sales'` on the section to change it, or `bookmark: false` to leave it out. Groups use their band text. Detail tables in a master-detail report add no entries.
 
+### Document properties
+
+A viewer shows the report's `title` as the PDF's own title. Set the rest, or a different title, with `metadata`:
+
+```ts
+createKapomReport({ title: 'Sales', columns, data, metadata: { author: 'Finance', subject: 'July 2026' } });
+```
+
+### Smaller files
+
+PDFs are written uncompressed by default. Turning compression on makes them much smaller, for a little more build time:
+
+```ts
+createKapomReport({ columns, data, document: { compress: true } });
+reportBuilder().pageSetup({ compress: true });
+```
+
+A 123-page, 4,000-row report with an embedded Thai font went from about 2,000 KB to 210 KB, taking roughly 1 s to build instead of 0.65 s. Large PNGs cost more: a 1 MB logo added over 2 s, so scale images down to the size they print at first.
+
+`document` takes any jsPDF constructor option, including `encryption` for a password-protected PDF.
+
 ## Design
 
 The library follows **progressive disclosure** everywhere a config exists:
