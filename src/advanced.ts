@@ -90,6 +90,7 @@ export {
 // ── pure table pipeline (no jsPDF) ──────────────────────────────────────────
 export type { ResolvedTableContent, SegmentState } from './table/column-resolver';
 export {
+  assertNoBlankNumbers,
   resolveTableContent,
   resolveSegmentBody,
   resolveAggregateRow,

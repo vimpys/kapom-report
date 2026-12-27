@@ -59,7 +59,8 @@ export interface RowNumberColumn extends ColumnBase {
 
 export interface ComputedColumn<T> extends TypedColumnBase<T> {
   type: 'computed';
-  compute: (row: T) => Decimalish;
+  /** return null/undefined for "no value": the cell is left empty and totals skip it */
+  compute: (row: T) => Decimalish | null | undefined;
   numberFormat?: NumberFormat;
   aggregate?: AggregateFn;
   formatter?: (value: Decimalish, row: T) => string;
@@ -67,7 +68,8 @@ export interface ComputedColumn<T> extends TypedColumnBase<T> {
 
 export interface RunningTotalColumn<T> extends TypedColumnBase<T> {
   type: 'runningTotal';
-  valueOf: (row: T) => Decimalish;
+  /** null/undefined adds nothing — the row shows the total so far */
+  valueOf: (row: T) => Decimalish | null | undefined;
   mode?: 'continuous' | 'per-group';
   numberFormat?: NumberFormat;
   formatter?: (accumulated: Decimalish) => string;
@@ -108,8 +110,8 @@ export type DataColumnShorthand<T> = Omit<DataColumn<T>, 'type'>;
  */
 export interface ColumnHelpers<T> {
   data(key: keyof T, header: string, extra?: Partial<Omit<DataColumn<T>, 'type' | 'key' | 'header'>>): DataColumn<T>;
-  computed(header: string, compute: (row: T) => Decimalish, extra?: Partial<Omit<ComputedColumn<T>, 'type' | 'header' | 'compute'>>): ComputedColumn<T>;
-  runningTotal(header: string, valueOf: (row: T) => Decimalish, extra?: Partial<Omit<RunningTotalColumn<T>, 'type' | 'header' | 'valueOf'>>): RunningTotalColumn<T>;
+  computed(header: string, compute: ComputedColumn<T>['compute'], extra?: Partial<Omit<ComputedColumn<T>, 'type' | 'header' | 'compute'>>): ComputedColumn<T>;
+  runningTotal(header: string, valueOf: RunningTotalColumn<T>['valueOf'], extra?: Partial<Omit<RunningTotalColumn<T>, 'type' | 'header' | 'valueOf'>>): RunningTotalColumn<T>;
   rowNumber(extra?: Partial<Omit<RowNumberColumn, 'type'>>): RowNumberColumn;
   group(header: string, columns: readonly TableColumn<T>[], extra?: Partial<Omit<ColumnGroup<T>, 'type' | 'header' | 'columns'>>): ColumnGroup<T>;
 }

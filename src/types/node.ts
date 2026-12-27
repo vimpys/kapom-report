@@ -161,6 +161,12 @@ export interface TableNode<T> {
   summaryLabel?: string;
   /** single-row message centered in the table when `data` is empty (No-Data fallback) — default DEFAULT_NO_DATA_TEXT */
   noDataText?: string;
+  /**
+   * what a missing number (null/undefined) does in a column of numbers: `'allow'` (default) leaves
+   * the cell empty and out of sums, averages, min and max; `'error'` throws, naming the column and
+   * row. Text that isn't a number ('N/A', '') always throws.
+   */
+  blankNumbers?: 'allow' | 'error';
   style?: TableStyleOptions<T>;
 }
 

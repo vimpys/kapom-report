@@ -17,6 +17,7 @@ import {
 } from '../table/autotable-styles';
 import type { ResolvedTableContent } from '../table/column-resolver';
 import {
+  assertNoBlankNumbers,
   createSegmentState,
   DEFAULT_NO_DATA_TEXT,
   DEFAULT_SUMMARY_LABEL,
@@ -164,6 +165,8 @@ export class TableBlock<T> implements MeasurableBlock {
           `row, including the deepest). Return undefined for a row with no detail.`,
       );
     }
+
+    if (node.blankNumbers === 'error') assertNoBlankNumbers(node.columns, node.data);
 
     this.depth = depth;
     this.styles = new TableStyleResolver(node.style);

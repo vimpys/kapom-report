@@ -1,6 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import type { FontConfig } from '../font/font-config';
 import { cacheFontList } from '../font/font-list-cache';
+import { guardFontNames } from '../font/font-name-guard';
 import { registerFonts } from '../font/register-fonts';
 import { nativeNumeric } from '../numeric/numeric-strategy';
 import type { NumericStrategy } from '../numeric/numeric-strategy';
@@ -127,6 +128,7 @@ export class RenderEngine {
     this.pageNumber = resolvePageNumber(options.pageNumber);
 
     cacheFontList(doc);
+    guardFontNames(doc);
 
     if (options.font) {
       // must happen before the first block renders — the constructor always runs before .render() anyway

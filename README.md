@@ -78,6 +78,8 @@ reportBuilder<Sale>()
 
 No font setup, no jsPDF/AutoTable knowledge required — this renders a titled table with a summed "Total" row out of the box. Prefer an object config? The same report is `createKapomReport({ title, columns, data }).save('report.pdf')`.
 
+In a hurry? `createKapomReport({ data }).save()` works too: one column per key, headed by the key's name (`unitPrice` → "Unit Price"), saved under the report's title or as `report.pdf`. Add `columns` when you want to choose, align or total them.
+
 New to the layout? **[Report anatomy](https://github.com/vimpys/kapom-report/tree/main/examples/00-report-anatomy)** maps every region of a report to the `reportBuilder()` method that produces it.
 
 ### Grouping and subtotals
@@ -100,7 +102,19 @@ Each group gets a header band and a subtotal row; the whole table gets a grand t
 
 ### Thai (or any non-Latin) text
 
-Standard PDF fonts (helvetica, times, etc.) have no Thai glyphs — kapom-report fails fast with a clear error instead of silently producing mojibake. Register a real font to render Thai (or any script the font supports):
+Standard PDF fonts (helvetica, times, etc.) have no Thai glyphs — kapom-report fails fast with a clear error instead of silently producing mojibake. For Thai, the quickest way is the companion package, which has Sarabun ready to use in Node and the browser:
+
+```bash
+npm install kapom-report-font-thai
+```
+
+```ts
+import { sarabun } from 'kapom-report-font-thai';
+
+createKapomReport({ font: sarabun, columns, data });
+```
+
+To use another font, or another script, register your own files:
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -151,12 +165,26 @@ createKapomReport({ title: 'Sales', columns, data, metadata: { author: 'Finance'
 
 A total adds up the numbers **as printed**, so anyone checking the PDF with a calculator gets the same answer: three rows of 0.745 print 0.75 each and total 2.25. Subtotals, grand totals and running totals all agree with each other the same way. Columns with their own `formatter` or `cellRenderer`, and custom aggregate functions, work from the raw values instead.
 
+A missing number (`null`/`undefined`) leaves its cell empty and stays out of sums, averages, min and max. Set `blankNumbers: 'error'` on the table to be told about it instead. Text that isn't a number, such as `'N/A'`, always throws, naming the column and row.
+
 Arithmetic uses plain JavaScript numbers by default. For amounts too long for those, such as large `DECIMAL` columns, install [bignumber.js](https://www.npmjs.com/package/bignumber.js) and pass values as strings:
 
 ```ts
 import { bignumberNumeric } from 'kapom-report/numeric-bignumber';
 
 createKapomReport({ columns, data, numeric: bignumberNumeric });
+```
+
+### Dates
+
+A `Date` prints as `2026-12-28`, in the time zone of the machine building the PDF. For anything else, format it yourself:
+
+```ts
+import { formatDate } from 'kapom-report';
+
+c.data('paidAt', 'Paid', {
+  formatter: (_, row) => formatDate(row.paidAt, { locale: 'th-TH', dateStyle: 'medium' }), // 28 ธ.ค. 2569
+});
 ```
 
 ### File size

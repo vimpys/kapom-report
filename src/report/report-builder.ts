@@ -232,8 +232,8 @@ export class KapomReportBuilder<T = unknown> {
     return createKapomReport<T>(this.toConfig());
   }
 
-  /** build then write the PDF — returns the KapomReport so you can keep the doc/preview */
-  save(filename: string): KapomReport {
+  /** build then write the PDF (named after the title unless given a filename) — returns the KapomReport so you can keep the doc/preview */
+  save(filename?: string): KapomReport {
     const report = this.build();
     report.save(filename);
 

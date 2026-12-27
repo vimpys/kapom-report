@@ -43,8 +43,8 @@ export function asDecimalish(value: unknown, context: string): Decimalish {
   if (!Number.isFinite(toFiniteNumber(value))) {
     throw new KapomError(
       `${context}: ${JSON.stringify(value)} is not a finite number — it would print as "NaN" ` +
-        `(a blank string would silently count as 0). Clean the data first: map null/blank to 0, ` +
-        `and strip any formatting such as thousands separators or a currency symbol.`,
+        `(a blank string would silently count as 0). Clean the data first: use null for a missing ` +
+        `value, and strip any formatting such as thousands separators or a currency symbol.`,
     );
   }
 

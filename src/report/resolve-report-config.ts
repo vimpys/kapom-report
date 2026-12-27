@@ -14,6 +14,7 @@ import type { RenderEngineOptions } from '../core/engine';
 import type { FontConfig } from '../font/font-config';
 import type { DeepPartial, HAlign } from '../types/primitives';
 import type { Typography } from '../types/typography';
+import { inferColumns } from './infer-columns';
 import type { DataColumnShorthand, ReportColumn, TableColumn } from '../types/column';
 import type { GroupResolver, ReportNode, ReportNodeInput, SpacerNode, TableNode, TableStyleOptions, TextNode } from '../types/node';
 
@@ -91,7 +92,8 @@ export interface KapomReportBaseOptions {
 }
 
 export interface KapomReportConfig<T> extends KapomReportBaseOptions {
-  columns: readonly KapomColumnInput<T>[];
+  /** omit for one column per key of the data, headed by the key's name (`unitPrice` → "Unit Price") */
+  columns?: readonly KapomColumnInput<T>[];
   data: readonly T[];
   /** rendered as a text block with role: 'reportTitle' above the table — omit for no title */
   title?: string;
@@ -100,6 +102,8 @@ export interface KapomReportConfig<T> extends KapomReportBaseOptions {
   summaryLabel?: string;
   /** message shown when `data` is empty — default 'No data' (DEFAULT_NO_DATA_TEXT) */
   noDataText?: string;
+  /** a missing number (null/undefined): `'allow'` (default) leaves the cell empty and out of totals, `'error'` throws (see TableNode.blankNumbers) */
+  blankNumbers?: NonNullable<TableNode<T>['blankNumbers']>;
   /** master-detail: a sub-table per row (see TableNode.nested) — mutually exclusive with `group` (throws if both set) */
   nested?: NonNullable<TableNode<T>['nested']>;
   /** how a nested child lays out — 'stacked' (default) or 'below' (see TableNode.nestedLayout) */
@@ -125,7 +129,7 @@ export interface KapomBlocksConfig<T = unknown> extends KapomReportBaseOptions {
   blocks: readonly ReportNodeInput<T>[];
 }
 
-/** the config createKapomReport accepts — either single-table (columns+data) or a blocks tree directly */
+/** the config createKapomReport accepts — either single-table (data, usually with columns) or a blocks tree directly */
 export type KapomReportInput<T> = KapomReportConfig<T> | KapomBlocksConfig<T>;
 
 export interface ResolvedReportConfig<T> {
@@ -176,11 +180,16 @@ function resolveGroup<T>(input: KapomGroupInput<T> | undefined): GroupResolver<T
 }
 
 export function resolveTableNode<T>(config: KapomTableInput<T>): TableNode<T> {
+  // the types already say so, but a plain-JS caller would otherwise get "Cannot read properties of undefined"
+  if (!Array.isArray(config.data)) {
+    throw new KapomError('`data` must be an array of rows (or pass `blocks` for a report built from blocks)');
+  }
+
   const group = resolveGroup(config.group);
 
   return {
     type: 'table',
-    columns: config.columns.map(resolveColumn),
+    columns: config.columns?.map(resolveColumn) ?? inferColumns(config.data),
     data: config.data,
     ...(group !== undefined ? { group } : {}),
     ...(config.nested !== undefined ? { nested: config.nested } : {}),
@@ -189,6 +198,7 @@ export function resolveTableNode<T>(config: KapomTableInput<T>): TableNode<T> {
     ...(config.style !== undefined ? { style: config.style } : {}),
     ...(config.summaryLabel !== undefined ? { summaryLabel: config.summaryLabel } : {}),
     ...(config.noDataText !== undefined ? { noDataText: config.noDataText } : {}),
+    ...(config.blankNumbers !== undefined ? { blankNumbers: config.blankNumbers } : {}),
   };
 }
 

@@ -3,6 +3,7 @@ import { applyDocumentMetadata } from '../core/document-metadata';
 import { RenderEngine } from '../core/engine';
 import { createBlock } from '../blocks/create-block';
 import { KapomError } from '../core/errors';
+import { defaultFilename } from './default-filename';
 import { assertNodeIoSupported, isNodeRuntime, openWithDefaultViewer, writeFile, writeTempPdf } from './node-io';
 import type { KapomReportInput } from './resolve-report-config';
 import { resolveReportConfig } from './resolve-report-config';
@@ -13,8 +14,9 @@ export interface KapomReport {
   /**
    * Node: writes the file to disk; browser: triggers a download via jsPDF's `doc.save()`
    * (same filename, works on both sides without changing your code)
+   * Without a filename: the report's title, or `report.pdf` if it has none
    */
-  save(filename: string): void;
+  save(filename?: string): void;
   /**
    * Node: writes a temp file and opens it with the OS's default PDF viewer — returns the temp file's path;
    * browser: opens the PDF in a new tab via a blob URL — returns that URL
@@ -36,7 +38,7 @@ function openInNewTab(url: string): void {
 
 /**
  * Public entry point — the user never needs to touch RenderEngine/createBlock directly
- * `createKapomReport({ columns, data, ... }).save('report.pdf')` — zero-config layer 1;
+ * `createKapomReport({ data }).save()` — zero-config layer 1, `columns` and a filename when you want them;
  * column shorthand ({ key, header } without `type`) + group shorthand (a string key) + full
  * style/typography/font for layers 2/3, all converted through resolveReportConfig() into the same ReportNode tree;
  * the `{ blocks: [...] }` variant is full layer 3 — pass a ReportNode tree directly
@@ -59,7 +61,7 @@ export function createKapomReport<T>(config: KapomReportInput<T>): KapomReport {
 
   return {
     doc,
-    save(filename: string): void {
+    save(filename = defaultFilename(metadata.title)): void {
       if (isNodeRuntime()) {
         // jsPDF's native doc.save() doesn't work on Node — write the file ourselves, same pattern as before
         writeFile(filename, pdfBytes());

@@ -1,3 +1,4 @@
+import { formatDate } from '../format/date-format';
 import type { GroupResolver } from '../types/node';
 
 export interface ResolvedGroup<T> {
@@ -30,7 +31,8 @@ export function splitGroups<T>(
       : (row: T): string => {
           const value = row[by];
           if (value === null || value === undefined) return UNSPECIFIED_GROUP_KEY;
-          const key = String(value);
+          // a Date groups by the day it prints as, not by the exact time
+          const key = value instanceof Date && !Number.isNaN(value.getTime()) ? formatDate(value) : String(value);
 
           return key === '' ? UNSPECIFIED_GROUP_KEY : key;
         };

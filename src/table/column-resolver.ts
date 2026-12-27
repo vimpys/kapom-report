@@ -1,5 +1,6 @@
 import { KapomError } from '../core/errors';
 import { normalizeText } from '../core/text-normalizer';
+import { formatDate } from '../format/date-format';
 import { formatNumber, fractionDigitsOf, roundDecimal } from '../format/number-format';
 import { asDecimalish, computeAggregate, isFiniteDecimalish } from './aggregate';
 import type { Decimalish, NumericStrategy } from '../numeric/numeric-strategy';
@@ -61,22 +62,36 @@ export function visibleColumns<T>(
   return visible;
 }
 
+/** a value the data source doesn't have — unlike '' or 'N/A', which are text where a number belongs */
+function isBlank(value: unknown): value is null | undefined {
+  return value === null || value === undefined;
+}
+
 /**
- * A cell's display string. `String(value)` is right for everything carrying a meaningful text form
- * — numbers, Dates, arrays, and the decimal objects a DB driver (or bignumber.js) hands back all
+ * A cell's display string. A Date prints as `formatDate`'s YYYY-MM-DD, not JavaScript's own long
+ * form. `String(value)` is right for everything else carrying a meaningful text form
+ * — numbers, arrays, and the decimal objects a DB driver (or bignumber.js) hands back all
  * define their own toString — but a plain object has only `Object.prototype.toString` and reaches
  * the page as the literal "[object Object]". Nobody means that, and it is the kind of thing only
  * noticed after printing, so it is reported with the column and row like any other bad cell.
  */
 function stringifyCell(value: unknown, context: string): string {
-  if (value === null || value === undefined) return '';
+  if (isBlank(value)) return '';
+
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      throw new KapomError(`${context}: invalid Date — check how the value was parsed, or use null for a missing date`);
+    }
+
+    return formatDate(value);
+  }
 
   // one deliberate default stringification, with the single useless result caught on the next line.
   // no-base-to-string warns about exactly the case being guarded here, and it cannot be satisfied by
   // narrowing: `typeof value !== 'object'` leaves `unknown` as `{}`, which the rule still flags.
   // eslint-disable-next-line @typescript-eslint/no-base-to-string
   const text = String(value);
-  if (text === '[object Object]') {
+  if (typeof value === 'object' && text.includes('[object Object]')) {
     throw new KapomError(
       `${context}: a plain object has no text form and would print as "[object Object]". ` +
         `Map it to a string in your data, or use the column's \`formatter\`/\`cellRenderer\` to render it.`,
@@ -98,6 +113,43 @@ function cellContext(columnHeader: string, rowIndex?: number): string {
 /** every value entering arithmetic/formatting goes through the one boundary in aggregate.ts (see asDecimalish) */
 function asDecimalishCell(value: unknown, columnHeader: string, rowIndex?: number): Decimalish {
   return asDecimalish(value, cellContext(columnHeader, rowIndex));
+}
+
+/** the raw value behind a column that can hold a number — undefined for a rowNumber, which has none */
+function sourceValue<T>(col: DataColumn<T> | ComputedColumn<T> | RunningTotalColumn<T>, row: T): unknown {
+  if (col.type === 'computed') return col.compute(row);
+  if (col.type === 'runningTotal') return col.valueOf(row);
+
+  return row[col.key];
+}
+
+/** whether a missing value in this column would be left out of something the reader sees as a number */
+function expectsNumbers<T>(col: ReportColumn<T>): col is DataColumn<T> | ComputedColumn<T> | RunningTotalColumn<T> {
+  if (col.type === 'rowNumber') return false;
+  if (col.type === 'runningTotal') return true;
+  if (typeof col.aggregate === 'string' && col.aggregate !== 'count') return true;
+  if (col.formatter) return false;
+
+  return col.type === 'computed' || (col.numberFormat !== undefined && !col.cellRenderer);
+}
+
+/**
+ * The `blankNumbers: 'error'` check: reports the first missing number instead of printing an empty
+ * cell. A separate pass, so the default path pays nothing for it.
+ */
+export function assertNoBlankNumbers<T>(columns: readonly TableColumn<T>[], rows: readonly T[]): void {
+  const numberColumns = visibleColumns(columns).filter(expectsNumbers);
+
+  rows.forEach((row, index) => {
+    for (const col of numberColumns) {
+      const value = sourceValue(col, row);
+      if (isBlank(value)) {
+        throw new KapomError(
+          `${cellContext(col.header, index)}: the number is missing (${String(value)}) and the table sets blankNumbers: 'error'`,
+        );
+      }
+    }
+  });
 }
 
 /**
@@ -161,7 +213,7 @@ function resolveCell<T>(
       const value = row[col.key];
       if (col.cellRenderer) return col.cellRenderer(value, row);
       if (col.formatter) return col.formatter(value, row);
-      if (col.numberFormat) {
+      if (col.numberFormat && !isBlank(value)) {
         return formatNumber(
           asDecimalishCell(value, col.header, localIndex),
           numeric,
@@ -187,6 +239,7 @@ function resolveCell<T>(
 
     case 'computed': {
       const value = col.compute(row);
+      if (isBlank(value)) return '';
       if (col.formatter) return col.formatter(value, row);
 
       // computed is numeric by contract (returns Decimalish) → always formatted (default th-TH);
@@ -196,8 +249,11 @@ function resolveCell<T>(
 
     case 'runningTotal': {
       const previous = state.runningTotals[colIndex] ?? 0;
-      const value = asDecimalishCell(col.valueOf(row), col.header, localIndex);
-      const accumulated = numeric.add(previous, printedValue(col, value, numeric));
+      const raw = col.valueOf(row);
+      // a row without a value adds nothing, and the total so far still stands
+      const accumulated = isBlank(raw)
+        ? previous
+        : numeric.add(previous, printedValue(col, asDecimalishCell(raw, col.header, localIndex), numeric));
       state.runningTotals[colIndex] = accumulated;
 
       return col.formatter
@@ -303,11 +359,14 @@ export function resolveAggregateRow<T>(
     // discriminate on the positive 'computed' — a DataColumn's `type` is optional ('data' | undefined),
     // so `=== 'data'` wouldn't exclude it from the negative branch
     const isComputed = col.type === 'computed';
-    const values = rows.map((row, index) => {
-      const value: unknown = isComputed ? col.compute(row) : row[col.key];
+    const values = rows.flatMap((row, index) => {
+      const value = sourceValue(col, row);
 
-      return printedValue(col, asDecimalishCell(value, col.header, index), numeric);
+      return isBlank(value) ? [] : [printedValue(col, asDecimalishCell(value, col.header, index), numeric)];
     });
+    // nothing to average or compare: 0 would be a made-up answer (a sum of nothing really is 0)
+    if (values.length === 0 && rows.length > 0 && col.aggregate !== 'sum') return '';
+
     const format = isComputed ? col.numberFormat : (col.numberFormat ?? inferTotalFormat(values, col.aggregate === 'avg'));
 
     return formatNumber(computeAggregate(col.aggregate, values, numeric), numeric, format);

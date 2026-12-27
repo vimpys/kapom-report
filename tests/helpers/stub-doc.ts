@@ -39,7 +39,7 @@ export function makeStubDoc(splitInto: string[] = ['line1']) {
     setFont: vi.fn((fontName: string, fontStyle?: string): void => {
       state.font = { fontName, fontStyle: fontStyle ?? state.font.fontStyle };
     }),
-    getFontList: vi.fn(() => ({ helvetica: ['normal', 'bold', 'italic', 'bolditalic'], THSarabun: ['normal', 'bold'] })),
+    getFontList: vi.fn(() => ({ helvetica: ['normal', 'bold', 'italic', 'bolditalic'], THSarabun: ['normal', 'bold'], Sarabun: ['normal', 'bold'] })),
     getLineHeightFactor: vi.fn(() => 1.15),
     splitTextToSize: vi.fn((): string[] => splitInto),
     setTextColor: vi.fn(),
@@ -57,5 +57,6 @@ export function makeStubDoc(splitInto: string[] = ['line1']) {
     addFont: vi.fn(),
   };
 
-  return { stub, doc: stub as unknown as jsPDF };
+  // `stub` เก็บ spy ตัวเดิมไว้ — engine ครอบ method บางตัวของ doc (setFont, getFontList) ทับของเดิม
+  return { stub: { ...stub }, doc: stub as unknown as jsPDF };
 }

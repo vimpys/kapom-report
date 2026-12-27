@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`columns` is optional.** `createKapomReport({ data }).save()` prints one column per key, headed by the key's name (`unitPrice` → "Unit Price").
+- `save()` works without a filename: it uses the report's title, or `report.pdf`.
+- [`kapom-report-font-thai`](https://www.npmjs.com/package/kapom-report-font-thai), a separate package with the Sarabun font ready to pass as `font: sarabun`, so Thai reports need no font files.
+- `blankNumbers: 'error'` on a table brings back the error for missing numbers (see below).
+
+### Changed
+
+- **A missing number (`null`/`undefined`) no longer fails the report.** The cell is left empty and stays out of sums, averages, min and max; `count` still counts rows. A `computed` or `runningTotal` column may return `null` too. Text that isn't a number, such as `'N/A'` or `''`, still throws.
+- **A `Date` prints as `2026-12-28`** instead of JavaScript's `Mon Dec 28 2026 02:03:14 GMT+0700…`, in the server's time zone. Use a `formatter` for another format. An invalid `Date` now throws, naming the column and row.
+- Grouping by a `Date` column groups by day, where each different time used to start its own group.
+- **A `fontFamily` that isn't registered throws `KapomFontError`** and lists the fonts you can use. jsPDF used to switch to Times with only a console warning, so a report with a misspelt font name will now fail until the name is fixed.
+- A cell holding an array of plain objects throws, as a single object already did, instead of printing `[object Object],[object Object]`.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added
