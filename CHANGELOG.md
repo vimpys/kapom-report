@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-27
+
 ### Fixed
 
 - A title, text block or group band asking for bold (as titles do by default) with a font registered only in its regular weight now uses the regular weight, the way tables already did. Before, jsPDF switched to Times: Thai text failed with an error naming a font you never chose, and Latin text silently came out in the wrong typeface.
