@@ -1055,6 +1055,9 @@ export class TableBlock<T> implements MeasurableBlock {
       // AutoTable has its own default font, 'helvetica', and doesn't inherit from doc.getFont() —
       // the doc's current font must be passed explicitly, or a registered Thai font would have no effect on the table at all
       styles: { font: ctx.doc.getFont().fontName },
+      // AutoTable's default repeats the foot on every page, where a total of the whole table or group
+      // reads as that page's own; with 'lastPage' it still keeps the last row together with the foot
+      showFoot: 'lastPage',
       ...options,
     });
 
