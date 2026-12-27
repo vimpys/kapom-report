@@ -11,7 +11,7 @@ const NO_RAW_DOC_TEXT = {
 export default tseslint.config(
   {
     // bug-repros/ = ที่ทดลองในเครื่อง (gitignore ไว้) อยู่นอก tsconfig `include` จึงไม่มี type program ให้ type-aware rules ใช้
-    ignores: ['dist/**', 'coverage/**', 'examples/output/**', 'docs/**', 'bug-repros/**'],
+    ignores: ['**/dist/**', 'coverage/**', 'examples/output/**', 'docs/**', 'bug-repros/**'],
   },
   js.configs.recommended,
   // type-aware: กฎที่ต้องรู้ type จริงถึงจะตรวจได้ (no-floating-promises, no-unsafe-*, no-base-to-string,
@@ -67,10 +67,10 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
-    // script ใน scripts/ รันด้วย Node ตรงๆ — ประกาศ global เท่าที่ใช้จริง (โปรเจกต์ไม่มี package `globals`)
-    files: ['scripts/**/*.mjs'],
+    // script ใน scripts/ และ packages/ รันด้วย Node ตรงๆ — ประกาศ global เท่าที่ใช้จริง (โปรเจกต์ไม่มี package `globals`)
+    files: ['scripts/**/*.mjs', 'packages/**/*.mjs'],
     languageOptions: {
-      globals: { process: 'readonly', console: 'readonly' },
+      globals: { process: 'readonly', console: 'readonly', URL: 'readonly' },
     },
   },
 );
