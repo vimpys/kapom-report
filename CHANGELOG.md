@@ -7,13 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- **Long Thai text now wraps between words.** jsPDF only breaks at spaces, which Thai doesn't put between words, so a long phrase was cut mid-word and a line could even start with a vowel or tone mark that belonged to the line above. Applies to text blocks and table cells; line breaks in existing Thai reports will move, and some cells may take one more line. A single word too long for its column is still split, but never between a consonant and its marks.
+- `kapom-report/numeric-bignumber`: exact decimal totals through [bignumber.js](https://www.npmjs.com/package/bignumber.js), an optional peer dependency. Pass `numeric: bignumberNumeric`.
 
 ### Changed
 
+- **Totals add up the numbers as printed.** Subtotals, grand totals and running totals now sum each row's rounded value, so they match what a reader gets with a calculator. Before, three rows printing 0.75 could total 2.24. **Totals in existing reports can change in the last digit.** Columns with a `formatter`/`cellRenderer` and custom aggregate functions still use raw values.
 - **PDFs are compressed by default.** They look the same and are about 12× smaller for a long report (5,000 rows: 4,650 KB → 380 KB), for roughly 10% more build time. Large PNGs gain the most. Code that searches the raw output for page text, such as a test, needs `document: { compress: false }`.
+
+### Fixed
+
+- **Long Thai text now wraps between words.** jsPDF only breaks at spaces, which Thai doesn't put between words, so a long phrase was cut mid-word and a line could even start with a vowel or tone mark that belonged to the line above. Applies to text blocks and table cells; line breaks in existing Thai reports will move, and some cells may take one more line. A single word too long for its column is still split, but never between a consonant and its marks.
+- Totals in a column without a `numberFormat` no longer lose their decimals: 10.50 + 20.25 printed 31, and the average of 1 and 2 printed 2. They now show as many decimals as the rows do; whole-number columns are unchanged.
+- Numbers too long for a JavaScript number, such as `'9007199254740993.11'` from a `DECIMAL` column, print every digit instead of being rounded.
 
 ## [0.4.0] - 2026-12-27
 

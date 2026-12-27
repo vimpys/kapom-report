@@ -147,6 +147,18 @@ A viewer shows the report's `title` as the PDF's own title. Set the rest, or a d
 createKapomReport({ title: 'Sales', columns, data, metadata: { author: 'Finance', subject: 'July 2026' } });
 ```
 
+### Totals
+
+A total adds up the numbers **as printed**, so anyone checking the PDF with a calculator gets the same answer: three rows of 0.745 print 0.75 each and total 2.25. Subtotals, grand totals and running totals all agree with each other the same way. Columns with their own `formatter` or `cellRenderer`, and custom aggregate functions, work from the raw values instead.
+
+Arithmetic uses plain JavaScript numbers by default. For amounts too long for those, such as large `DECIMAL` columns, install [bignumber.js](https://www.npmjs.com/package/bignumber.js) and pass values as strings:
+
+```ts
+import { bignumberNumeric } from 'kapom-report/numeric-bignumber';
+
+createKapomReport({ columns, data, numeric: bignumberNumeric });
+```
+
 ### File size
 
 PDFs are compressed by default. A 148-page, 5,000-row report with an embedded Thai font is about 380 KB instead of 4,650 KB, for roughly 0.15 s more on a 1.5 s build. Turn it off to read the PDF's contents as plain text, in a test for example:

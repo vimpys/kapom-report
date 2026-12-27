@@ -67,10 +67,11 @@ export function computeAggregate(
     case 'min':
     case 'max': {
       if (values.length === 0) return 0;
-      const better = fn === 'min' ? (a: number, b: number) => a < b : (a: number, b: number) => a > b;
+      const direction = fn === 'min' ? -1 : 1;
 
+      // compared by difference, so a strategy that is exact stays exact here too
       return values.reduce((best, v) =>
-        better(numeric.toNumber(v), numeric.toNumber(best)) ? v : best,
+        numeric.toNumber(numeric.subtract(v, best)) * direction > 0 ? v : best,
       );
     }
   }

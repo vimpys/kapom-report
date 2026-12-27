@@ -1,9 +1,9 @@
 import { KapomError } from '../core/errors';
 import { normalizeText } from '../core/text-normalizer';
-import { formatNumber } from '../format/number-format';
+import { formatNumber, fractionDigitsOf, roundDecimal } from '../format/number-format';
 import { asDecimalish, computeAggregate, isFiniteDecimalish } from './aggregate';
 import type { Decimalish, NumericStrategy } from '../numeric/numeric-strategy';
-import type { ComputedColumn, DataColumn, ReportColumn, ResolvedAlign, TableColumn } from '../types/column';
+import type { ComputedColumn, DataColumn, ReportColumn, RunningTotalColumn, ResolvedAlign, TableColumn } from '../types/column';
 import { DEFAULT_ROW_NUMBER_MODE, flattenColumns, isAggregatableColumn, isColumnVisible, resolveColumnAlign } from '../types/column';
 import type { NumberFormat } from '../types/primitives';
 import type { TableNode } from '../types/node';
@@ -101,6 +101,24 @@ function asDecimalishCell(value: unknown, columnHeader: string, rowIndex?: numbe
 }
 
 /**
+ * The number a row's cell stands for on the page. Totals and running totals add these up instead of
+ * the raw values, so a reader with a calculator gets the printed total: three rows of 0.745 print
+ * 0.75 each and total 2.25, not the 2.24 the raw values round to.
+ * A cell that isn't printed through a number format has no rounding to follow: a plain data cell
+ * shows its value as is, and a `formatter`/`cellRenderer` can print anything.
+ */
+function printedValue<T>(
+  col: DataColumn<T> | ComputedColumn<T> | RunningTotalColumn<T>,
+  value: Decimalish,
+  numeric: NumericStrategy,
+): Decimalish {
+  const isDataColumn = col.type === undefined || col.type === 'data';
+  if (col.formatter || (isDataColumn && (col.cellRenderer || !col.numberFormat))) return value;
+
+  return roundDecimal(value, fractionDigitsOf(col.numberFormat), numeric);
+}
+
+/**
  * Resolves the body of one segment (the whole table when ungrouped, one group when grouped)
  * mutates state: the per-group accumulator resets at the start of a segment, rowOffset advances at the end
  */
@@ -178,7 +196,8 @@ function resolveCell<T>(
 
     case 'runningTotal': {
       const previous = state.runningTotals[colIndex] ?? 0;
-      const accumulated = numeric.add(previous, asDecimalishCell(col.valueOf(row), col.header, localIndex));
+      const value = asDecimalishCell(col.valueOf(row), col.header, localIndex);
+      const accumulated = numeric.add(previous, printedValue(col, value, numeric));
       state.runningTotals[colIndex] = accumulated;
 
       return col.formatter
@@ -209,29 +228,34 @@ export function firstAggregateLabelIndex<T>(columns: readonly ReportColumn<T>[])
   return columns.findIndex(isAggregateLabelSlot);
 }
 
+const MAX_INFERRED_FRACTION_DIGITS = 20;
+/** an average (or a custom aggregate) can need decimals its rows don't have: 1 and 2 average 1.5 */
+const DERIVED_FRACTION_DIGITS = 2;
+
+/** decimal places visible in a value printed as is — float noise (0.1 + 0.2 = 0.30000000000000004) doesn't count */
+function visibleFractionDigits(value: Decimalish): number {
+  const text = typeof value === 'number' ? String(Number(value.toPrecision(15))) : value.trim();
+  const [, fraction = '', exponent = '0'] = /^[^.e]*\.?(\d*)(?:e([+-]?\d+))?$/i.exec(text) ?? [];
+
+  return Math.min(Math.max(0, fraction.length - Number(exponent)), MAX_INFERRED_FRACTION_DIGITS);
+}
+
+const mostFractionDigits = (values: readonly Decimalish[]): number =>
+  values.reduce<number>((most, value) => Math.max(most, visibleFractionDigits(value)), 0);
+
 /**
- * A 'data' column's row cells never apply Intl formatting unless `numberFormat` is set (see
- * resolveCell — no numberFormat = raw `String(value)`, e.g. an integer-like Qty column shows
- * "42" with no forced decimals). An aggregate on that same column used to ignore this and always
- * fall back to DEFAULT_NUMBER_FORMAT's 2 decimal places, so a subtotal could show "175.00" for a
- * column whose rows never had decimals at all. This resolves the format an aggregate cell should
- * use so it stays consistent with its own column's row-level behavior: a 'data' column with no
- * `numberFormat` gets 0 decimal places instead of 2 (still through Intl.NumberFormat — not a raw
- * stringify — so float arithmetic artifacts from summing/averaging are still rounded away, and
- * locale grouping still applies); 'computed'/'runningTotal' columns are untouched here since they
- * already format unconditionally at the row level too (see resolveCell), so they were already
- * consistent between row and aggregate before this fix.
+ * The format for a total in a 'data' column without a `numberFormat`. Its rows print as they are
+ * (`String(value)`), so the total shows as many decimals as they do — any fewer and it wouldn't
+ * match them — and whole numbers stay whole. Trailing zeros are kept only when the rows have them,
+ * which is when the values are DECIMAL strings ("10.50").
  */
-const UNCONFIGURED_DATA_COLUMN_FORMAT: NumberFormat = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
+function inferTotalFormat(values: readonly Decimalish[], isDerived: boolean): NumberFormat {
+  const shown = mostFractionDigits(values);
 
-function formatAggregateResult<T>(
-  col: DataColumn<T> | ComputedColumn<T>,
-  result: Decimalish,
-  numeric: NumericStrategy,
-): string {
-  const format = col.type === 'data' && col.numberFormat === undefined ? UNCONFIGURED_DATA_COLUMN_FORMAT : col.numberFormat;
-
-  return formatNumber(result, numeric, format);
+  return {
+    minimumFractionDigits: mostFractionDigits(values.filter((value) => typeof value === 'string')),
+    maximumFractionDigits: isDerived ? Math.max(shown, DERIVED_FRACTION_DIGITS) : shown,
+  };
 }
 
 /**
@@ -267,17 +291,26 @@ export function resolveAggregateRow<T>(
       // being rejected — it used to go through Intl and land on the page as "NaN".
       const custom = col.aggregate(rows);
 
-      return isFiniteDecimalish(custom) ? formatAggregateResult(col, custom, numeric) : String(custom);
+      if (!isFiniteDecimalish(custom)) return String(custom);
+
+      // the column may well hold text here, so only its numbers have a say in the format
+      const inferFormat = (): NumberFormat =>
+        inferTotalFormat(rows.map((row): unknown => row[col.key]).filter(isFiniteDecimalish), true);
+
+      return formatNumber(custom, numeric, col.numberFormat ?? inferFormat());
     }
 
     // discriminate on the positive 'computed' — a DataColumn's `type` is optional ('data' | undefined),
     // so `=== 'data'` wouldn't exclude it from the negative branch
-    const values =
-      col.type === 'computed'
-        ? rows.map((row, index) => asDecimalishCell(col.compute(row), col.header, index))
-        : rows.map((row, index) => asDecimalishCell(row[col.key], col.header, index));
+    const isComputed = col.type === 'computed';
+    const values = rows.map((row, index) => {
+      const value: unknown = isComputed ? col.compute(row) : row[col.key];
 
-    return formatAggregateResult(col, computeAggregate(col.aggregate, values, numeric), numeric);
+      return printedValue(col, asDecimalishCell(value, col.header, index), numeric);
+    });
+    const format = isComputed ? col.numberFormat : (col.numberFormat ?? inferTotalFormat(values, col.aggregate === 'avg'));
+
+    return formatNumber(computeAggregate(col.aggregate, values, numeric), numeric, format);
   });
 
   const firstEmpty = firstAggregateLabelIndex(columns);
