@@ -39,6 +39,7 @@ export function makeStubDoc(splitInto: string[] = ['line1']) {
     setFont: vi.fn((fontName: string, fontStyle?: string): void => {
       state.font = { fontName, fontStyle: fontStyle ?? state.font.fontStyle };
     }),
+    getFontList: vi.fn(() => ({ helvetica: ['normal', 'bold', 'italic', 'bolditalic'], THSarabun: ['normal', 'bold'] })),
     getLineHeightFactor: vi.fn(() => 1.15),
     splitTextToSize: vi.fn((): string[] => splitInto),
     setTextColor: vi.fn(),

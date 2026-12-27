@@ -123,6 +123,8 @@ reportBuilder<Person>()
   .save('report.pdf');
 ```
 
+Register the bold file too (`style: 'bold'`) to get bold titles, headers and totals; without it they use the regular weight.
+
 Thai tone marks and vowels are placed using the font's own layout tables, so words like ที่ and น้ำ come out right — plain jsPDF prints the two on top of each other. Sarabun, Leelawadee and Tahoma all have the tables.
 
 ### PDF bookmarks

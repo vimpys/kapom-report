@@ -1,5 +1,6 @@
 import type { FontStyle as AutoTableFontStyle, Styles } from 'jspdf-autotable';
 import type { RenderContext } from '../core/context';
+import { supportedFontStyle } from '../core/draw-text';
 import { cellStyleToAutoTableStyles, partialTextStyleToAutoTableStyles } from '../table/autotable-styles';
 import type { TableStyleOptions } from '../types/node';
 import type { CellStyle, TextStyle } from '../types/primitives';
@@ -26,10 +27,7 @@ export class TableStyleResolver<T> {
     fontName: string,
     requested: S | undefined,
   ): S | 'normal' {
-    if (!requested || requested === 'normal') return 'normal';
-    const available = doc.getFontList()[fontName] ?? [];
-
-    return available.includes(requested) ? requested : 'normal';
+    return requested ? supportedFontStyle(doc, fontName, requested) : 'normal';
   }
 
   /** replace styles.fontStyle with 'normal' if the font in use lacks that variant (mutates in place) — shared by token/head style resolution */

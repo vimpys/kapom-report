@@ -5,6 +5,19 @@ import type { TextNormalizeOptions } from './text-normalizer';
 import type { TextStyle } from '../types/primitives';
 
 /**
+ * The requested weight/slant if the font has it, otherwise 'normal'. Asked for a variant that was
+ * never registered, jsPDF switches to Times instead — the wrong typeface for Latin text, and one
+ * with no Thai glyphs at all — so a family registered in one weight has to stay in that weight.
+ */
+export function supportedFontStyle<S extends string>(doc: jsPDF, fontName: string, requested: S): S | 'normal' {
+  const fonts = doc.getFontList();
+  // the same two lookups jsPDF does: its built-in fonts are usable under their lower-case names
+  const isRegistered = [fontName.toLowerCase(), fontName].some((name) => fonts[name]?.includes(requested));
+
+  return isRegistered ? requested : 'normal';
+}
+
+/**
  * Sets the doc's fontSize/font/color from a TextStyle — a single place replacing the pattern
  * that used to be duplicated in text-block/signature-block/anchor/group band (it was once the
  * source of a color-bleed bug in demo 06); fontFamily unset = use the doc's current font,
@@ -13,7 +26,8 @@ import type { TextStyle } from '../types/primitives';
  */
 export function applyTextStyle(doc: jsPDF, style: TextStyle): void {
   doc.setFontSize(style.fontSize);
-  doc.setFont(style.fontFamily ?? doc.getFont().fontName, style.fontStyle ?? 'normal');
+  const fontName = style.fontFamily ?? doc.getFont().fontName;
+  doc.setFont(fontName, supportedFontStyle(doc, fontName, style.fontStyle ?? 'normal'));
   if (style.color) {
     const [r, g, b] = style.color;
     doc.setTextColor(r, g, b);
