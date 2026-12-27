@@ -90,6 +90,7 @@ describe('ฟอนต์ที่ลงทะเบียนแค่ตัว�
   it('รายงานเต็มที่มีหัวเรื่อง กลุ่ม และยอดรวม: ไม่ throw และใช้ Sarabun ทั้งฉบับ', () => {
     const data = new Uint8Array(readFileSync(join(fontsDir, 'Sarabun-Regular.ttf')));
     const { doc } = createKapomReport({
+      document: { compress: false }, // เทสต์นี้อ่านข้อความในหน้าตรงๆ
       font: { fonts: [{ family: 'Sarabun', data }] },
       title: 'รายงานยอดขาย',
       columns: [

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **PDFs are compressed by default.** They look the same and are about 12× smaller for a long report (5,000 rows: 4,650 KB → 380 KB), for roughly 10% more build time. Large PNGs gain the most. Code that searches the raw output for page text, such as a test, needs `document: { compress: false }`.
+
 ## [0.4.0] - 2026-12-27
 
 ### Changed

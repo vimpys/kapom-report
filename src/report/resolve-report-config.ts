@@ -84,7 +84,7 @@ export interface KapomReportBaseOptions {
   pageNumber?: PageNumberInput;
   /** clickable PDF bookmarks (the viewer's sidebar) built from sections and groups — `true` for all of them, `{ groupDepth }` to limit the group levels; default off */
   bookmarks?: BookmarkInput;
-  /** passed straight into `new jsPDF(options)` — orientation/format/unit etc. (omit = jsPDF's own default, a4/portrait/mm) */
+  /** passed on to `new jsPDF(options)` — orientation/format/unit etc. (omit = jsPDF's own default, a4/portrait/mm); `compress` is on unless set to `false` */
   document?: jsPDFOptions;
   /** the PDF's own properties (title/author/…), as a viewer shows them — `title` defaults to the report's title */
   metadata?: DocumentMetadata;

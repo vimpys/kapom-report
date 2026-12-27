@@ -41,15 +41,15 @@ function openInNewTab(url: string): void {
  * style/typography/font for layers 2/3, all converted through resolveReportConfig() into the same ReportNode tree;
  * the `{ blocks: [...] }` variant is full layer 3 — pass a ReportNode tree directly
  * (multi-section/composite is possible) without ever touching jsPDF/RenderEngine/finalize yourself;
- * config.document (orientation/format/unit etc.) is passed straight into `new jsPDF(options)` —
- * omit it for jsPDF's own default (a4/portrait/mm);
+ * config.document (orientation/format/unit etc.) is passed on to `new jsPDF(options)` —
+ * omit it for jsPDF's own default (a4/portrait/mm); unlike jsPDF, compression is on unless turned off there;
  * universal: this file has no static `node:` import — it can be bundled for the browser (Node
  * I/O lives in node-io.ts, loaded via process.getBuiltinModule only when actually running on Node)
  */
 export function createKapomReport<T>(config: KapomReportInput<T>): KapomReport {
   const { blocks, engineOptions, documentOptions, metadata } = resolveReportConfig(config);
 
-  const doc = new jsPDF(documentOptions);
+  const doc = new jsPDF({ compress: true, ...documentOptions });
   applyDocumentMetadata(doc, metadata, documentOptions?.encryption !== undefined);
   const engine = new RenderEngine(doc, engineOptions);
   engine.render(blocks.map((node) => createBlock(node)));

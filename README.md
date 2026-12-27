@@ -147,16 +147,16 @@ A viewer shows the report's `title` as the PDF's own title. Set the rest, or a d
 createKapomReport({ title: 'Sales', columns, data, metadata: { author: 'Finance', subject: 'July 2026' } });
 ```
 
-### Smaller files
+### File size
 
-PDFs are written uncompressed by default. Turning compression on makes them much smaller, for a little more build time:
+PDFs are compressed by default. A 148-page, 5,000-row report with an embedded Thai font is about 380 KB instead of 4,650 KB, for roughly 0.15 s more on a 1.5 s build. Turn it off to read the PDF's contents as plain text, in a test for example:
 
 ```ts
-createKapomReport({ columns, data, document: { compress: true } });
-reportBuilder().pageSetup({ compress: true });
+createKapomReport({ columns, data, document: { compress: false } });
+reportBuilder().pageSetup({ compress: false });
 ```
 
-A 123-page, 4,000-row report with an embedded Thai font went from about 2,000 KB to 210 KB, taking roughly 1 s to build instead of 0.65 s. Large PNGs cost more: a 1 MB logo added over 2 s, so scale images down to the size they print at first.
+Images are compressed too, but a very large one still takes time to process, so scale it down to the size it prints at first.
 
 `document` takes any jsPDF constructor option, including `encryption` for a password-protected PDF.
 

@@ -94,6 +94,7 @@ describe('Thai shaping — ข้อความที่เขียนลง P
 
   it('ใช้กับทุกอย่างที่รายงานวาด: หัวเรื่อง เซลล์ตาราง หัวกลุ่ม เลขหน้า ลายน้ำ', () => {
     const { doc } = createKapomReport({
+      document: { compress: false }, // เทสต์นี้อ่านข้อความในหน้าตรงๆ
       font: { fonts: [{ family: 'S', data: sarabun }, { family: 'S', data: sarabunBold, style: 'bold' }] },
       title: 'ที่',
       columns: [{ key: 'name', header: 'ที่' }],
