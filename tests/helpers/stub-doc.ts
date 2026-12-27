@@ -20,6 +20,7 @@ export function makeStubDoc(splitInto: string[] = ['line1']) {
     internal: {
       pageSize: { getWidth: () => 210, getHeight: () => 297 },
       scaleFactor: SCALE_FACTOR,
+      events: { subscribe: vi.fn() },
     },
     addPage: vi.fn((): void => {
       state.pageCount += 1;

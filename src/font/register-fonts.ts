@@ -1,12 +1,14 @@
 import type { jsPDF } from 'jspdf';
 import { KapomFontError } from '../core/errors';
 import type { FontConfig, FontSource } from './font-config';
+import { enableThaiShaping } from './thai-shaping';
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
 
 function isValidBase64(value: string): boolean {
   return value.length > 0 && value.length % 4 === 0 && BASE64_PATTERN.test(value);
 }
+
 
 /** btoa/atob are globals in both the browser and Node >=18 — avoiding Buffer lets the lib run on both */
 function uint8ArrayToBase64(bytes: Uint8Array): string {
@@ -67,6 +69,8 @@ export function registerFonts(doc: jsPDF, config: FontConfig): string {
     doc.addFileToVFS(filename, toBase64(font.data));
     doc.addFont(filename, font.family, font.style ?? 'normal');
   }
+
+  enableThaiShaping(doc);
 
   return config.defaultFamily ?? config.fonts[0].family;
 }
