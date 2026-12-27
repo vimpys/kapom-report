@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Changed
 
 - **Totals print once, where the table or group ends.** A table or group running over several pages used to repeat its total row at the bottom of each one, showing the full total as if it belonged to that page. The total now appears only after the last row, and always on the same page as that row. Reports with long tables may come out slightly shorter.
