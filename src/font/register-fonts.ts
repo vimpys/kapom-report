@@ -1,6 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import { KapomFontError } from '../core/errors';
 import type { FontConfig, FontSource } from './font-config';
+import { enableThaiLineBreaks } from './thai-line-break';
 import { enableThaiShaping } from './thai-shaping';
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
@@ -71,6 +72,7 @@ export function registerFonts(doc: jsPDF, config: FontConfig): string {
   }
 
   enableThaiShaping(doc);
+  enableThaiLineBreaks(doc);
 
   return config.defaultFamily ?? config.fonts[0].family;
 }

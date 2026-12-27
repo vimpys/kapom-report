@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Long Thai text now wraps between words.** jsPDF only breaks at spaces, which Thai doesn't put between words, so a long phrase was cut mid-word and a line could even start with a vowel or tone mark that belonged to the line above. Applies to text blocks and table cells; line breaks in existing Thai reports will move, and some cells may take one more line. A single word too long for its column is still split, but never between a consonant and its marks.
+
 ### Changed
 
 - **PDFs are compressed by default.** They look the same and are about 12× smaller for a long report (5,000 rows: 4,650 KB → 380 KB), for roughly 10% more build time. Large PNGs gain the most. Code that searches the raw output for page text, such as a test, needs `document: { compress: false }`.
