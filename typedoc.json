@@ -1,6 +1,6 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["src/index.ts", "src/advanced.ts"],
+  "entryPoints": ["src/index.ts", "src/advanced.ts", "src/numeric/bignumber.ts"],
   "out": "docs",
   "readme": "README.md",
   "name": "kapom-report",

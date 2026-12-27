@@ -16,6 +16,11 @@
       "types": "./dist/advanced.d.ts",
       "import": "./dist/advanced.js",
       "require": "./dist/advanced.cjs"
+    },
+    "./numeric-bignumber": {
+      "types": "./dist/numeric-bignumber.d.ts",
+      "import": "./dist/numeric-bignumber.js",
+      "require": "./dist/numeric-bignumber.cjs"
     }
   },
   "files": [
@@ -23,7 +28,7 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsup src/index.ts src/advanced.ts --format esm,cjs --dts --clean",
+    "build": "tsup --entry.index src/index.ts --entry.advanced src/advanced.ts --entry.numeric-bignumber src/numeric/bignumber.ts --format esm,cjs --dts --clean",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
@@ -75,8 +80,14 @@
     "url": "https://github.com/vimpys/kapom-report/issues"
   },
   "peerDependencies": {
+    "bignumber.js": "^11.0.0",
     "jspdf": "^4.2.0",
     "jspdf-autotable": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "bignumber.js": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.3.0"
@@ -84,6 +95,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.1.0",
+    "bignumber.js": "^11.1.5",
     "eslint": "^10.6.0",
     "jscpd": "^5.0.12",
     "jspdf": "^4.2.1",
