@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+### Fixed
+
+- **Thai tone marks no longer collide with vowels.** jsPDF draws every mark at one fixed height, so words such as ที่, เครื่องดื่ม and น้ำ lost their tone mark or had it printed over the vowel. Marks are now shaped and placed using the font's own layout tables, everywhere a report draws text, table cells included. There is nothing to turn on, and text still copies out of the PDF as it was typed. It needs a font with those tables, such as Sarabun, Leelawadee or Tahoma; other fonts render as before. A Thai-heavy 4,000-row report takes about 0.2 s longer to build and is about 12% larger.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

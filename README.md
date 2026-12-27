@@ -123,6 +123,8 @@ reportBuilder<Person>()
   .save('report.pdf');
 ```
 
+Thai tone marks and vowels are placed using the font's own layout tables, so words like ที่ and น้ำ come out right — plain jsPDF prints the two on top of each other. Sarabun, Leelawadee and Tahoma all have the tables.
+
 ### PDF bookmarks
 
 Long reports are easier to move around with an outline in the PDF viewer's sidebar. Turn it on and every section and group band becomes an entry, nested the way the report is:
