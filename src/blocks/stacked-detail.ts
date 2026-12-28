@@ -8,6 +8,7 @@ import type { ResolvedAlign } from '../types/column';
 import type { TableNode } from '../types/node';
 import { runAutoTable } from './run-auto-table';
 import { cellHook, createPerPageRowNumberState, perPageRowNumberHook } from './table-cell-hooks';
+import { withTableFontSize } from './table-font-size';
 import { TableStyleResolver } from './table-style-resolver';
 
 /** the master row a detail belongs to, with the header above it — all as printed */
@@ -33,6 +34,7 @@ export function renderStackedDetail(
   const columns = visibleColumns(detail.columns);
   const content = resolveTableContent(detail, ctx.numeric);
   const styles = new TableStyleResolver(detail.style);
+  const detailCtx = withTableFontSize(ctx, detail.style);
   const hasRows = detail.data.length > 0;
 
   const gridCols = Math.max(master.head.length, columns.length);
@@ -48,6 +50,7 @@ export function renderStackedDetail(
     fillColor: [...ctx.theme.nestedChildFill],
     textColor: [...ctx.theme.nestedChildText],
     fontStyle,
+    ...(detail.style?.fontSize !== undefined ? { fontSize: detail.style.fontSize } : {}),
   };
 
   const head: RowInput[] = [
@@ -68,8 +71,8 @@ export function renderStackedDetail(
     body,
     ...(content.foot && hasRows ? { foot: [detailRow(content.foot)] } : {}),
     headStyles: masterStyles.resolveHeadStyles(ctx),
-    bodyStyles: masterStyles.resolveTokenStyles(ctx, ctx.typography.detailRow),
-    footStyles: styles.resolveFootStyles(ctx, ctx.typography.summary),
+    bodyStyles: masterStyles.resolveTokenStyles(ctx, detailCtx.typography.detailRow),
+    footStyles: styles.resolveFootStyles(ctx, detailCtx.typography.summary),
     didParseCell: (data) => {
       if (data.section === 'body') {
         Object.assign(data.cell.styles, cellStyleToAutoTableStyles(columns[data.column.index]?.cellStyle));

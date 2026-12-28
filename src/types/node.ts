@@ -106,6 +106,12 @@ export interface ZebraOption {
  * conditional returning undefined = don't override that row (falls through to zebra/default)
  */
 export interface TableStyleOptions<T> {
+  /**
+   * one font size for every part of the table — header, rows, group bands and totals — e.g. to make a
+   * wide table fit. Replaces the sizes from `typography`; `header`/`footer` and a column's own style
+   * still win over it. Detail tables (`nested`) follow it unless they set their own.
+   */
+  fontSize?: number;
   zebra?: ZebraOption;
   conditional?: (row: T, rowIndex: number) => Partial<CellStyle> | undefined;
   /**

@@ -57,7 +57,7 @@ function columnName({ table, column }: CellHookData): string {
 }
 
 const MAKE_ROOM =
-  'Give the table more room: fewer columns, a smaller font (typography.detailRow.fontSize), a landscape page ' +
+  'Give the table more room: fewer columns, a smaller font (style: { fontSize: 7 } on the table), a landscape page ' +
   "(document: { orientation: 'landscape' }), a larger `width` if the column sets one, or a `numberFormat` with fewer decimals.";
 
 /** when the numbers alone are wider than the page, AutoTable carries on past the right edge */

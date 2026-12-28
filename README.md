@@ -100,6 +100,25 @@ reportBuilder<Sale>()
 
 Each group gets a header band and a subtotal row; the whole table gets a grand total. Groups can nest to any depth via `GroupResolver.subGroup`, and keep-together rules stop a group's header from ever being stranded alone at the bottom of a page.
 
+### Wide tables and font sizes
+
+When a table has more columns than the page has room for, make all of its text smaller, turn the page, or both:
+
+```ts
+createKapomReport({ columns, data, style: { fontSize: 7 }, document: { orientation: 'landscape' } });
+```
+
+`style.fontSize` covers the table's header, rows, group bands and totals. To size each kind of text on its own, across the whole report, use `typography`:
+
+```ts
+createKapomReport({
+  title: 'Sales',
+  columns,
+  data,
+  typography: { reportTitle: { fontSize: 24 }, columnHeader: { fontSize: 12 }, detailRow: { fontSize: 9 }, summary: { fontSize: 11 } },
+});
+```
+
 ### Thai (or any non-Latin) text
 
 Standard PDF fonts (helvetica, times, etc.) have no Thai glyphs — kapom-report fails fast with a clear error instead of silently producing mojibake. For Thai, the quickest way is the companion package, which has Sarabun ready to use in Node and the browser:

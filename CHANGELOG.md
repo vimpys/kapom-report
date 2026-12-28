@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `style: { fontSize: 7 }` on a table sets one size for its header, rows, group bands and totals, to make a wide table fit. On portrait A4 that takes 9 money columns instead of 7. Shrinking `typography.detailRow` alone doesn't help when there is a total, which is usually the widest text.
+
 ### Fixed
+
+- The error for a table that is too wide suggests `style.fontSize`, which works, instead of `typography.detailRow.fontSize`.
 
 - In a grouped table, the grand total and the subtotals of outer groups no longer take on a column's `cellStyle` (font size, colours), which is meant for its data cells. They follow `typography.summary` and `typography.groupFooter`, as other totals already did.
 

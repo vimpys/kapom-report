@@ -41,7 +41,7 @@ const COLUMNS = {
   group: COLUMN_GROUP,
 } as const;
 
-const TABLE_STYLE: KnownOptions<TableStyleOptions<never>> = { zebra: true, conditional: true, header: true, footer: true };
+const TABLE_STYLE: KnownOptions<TableStyleOptions<never>> = { fontSize: true, zebra: true, conditional: true, header: true, footer: true };
 const ZEBRA = { even: true, odd: true } as const;
 
 const GROUP: KnownOptions<GroupResolver<never>> = {

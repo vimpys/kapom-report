@@ -7,6 +7,7 @@ import type { TableNode } from '../types/node';
 import { EmptyTable, FlatTable } from './flat-table';
 import { GroupedTable } from './grouped-table';
 import { NestedTable } from './nested-table';
+import { withTableFontSize } from './table-font-size';
 
 /**
  * How deep master-detail tables may nest before it's treated as a mistake. `nested(row)` builds the
@@ -30,6 +31,11 @@ function assertTableNodeValid<T>(node: TableNode<T>): void {
     throw new KapomError("carryForward needs a column to add up — set aggregate: 'sum' (or 'count') on at least one visible column");
   }
 
+  const fontSize = node.style?.fontSize;
+  if (fontSize !== undefined && !(Number.isFinite(fontSize) && fontSize > 0)) {
+    throw new KapomError(`table style.fontSize must be a number above 0 (got ${fontSize})`);
+  }
+
   if (node.blankNumbers === 'error') assertNoBlankNumbers(node.columns, node.data);
 }
 
@@ -38,7 +44,7 @@ export class TableBlock<T> implements MeasurableBlock {
   private readonly shape: Required<MeasurableBlock>;
 
   /** @param depth how many master-detail levels sit above this table — see MAX_NESTED_DEPTH */
-  constructor(node: TableNode<T>, depth = 0) {
+  constructor(private readonly node: TableNode<T>, depth = 0) {
     if (depth > MAX_NESTED_DEPTH) {
       throw new KapomError(
         `nested (master-detail) tables are more than ${MAX_NESTED_DEPTH} levels deep — this is ` +
@@ -65,7 +71,7 @@ export class TableBlock<T> implements MeasurableBlock {
    * AutoTable draws. Whether to break before the table is minStartHeight's question, not this one.
    */
   measureHeight(ctx: MeasureContext): number {
-    return this.shape.measureHeight(ctx);
+    return this.shape.measureHeight(withTableFontSize(ctx, this.node.style));
   }
 
   /**
@@ -74,10 +80,12 @@ export class TableBlock<T> implements MeasurableBlock {
    * leaving the report title alone on page 1.
    */
   minStartHeight(ctx: MeasureContext): number {
-    return Math.min(this.shape.minStartHeight(ctx), this.shape.measureHeight(ctx));
+    const sized = withTableFontSize(ctx, this.node.style);
+
+    return Math.min(this.shape.minStartHeight(sized), this.shape.measureHeight(sized));
   }
 
   render(ctx: RenderContext): void {
-    this.shape.render(ctx);
+    this.shape.render(withTableFontSize(ctx, this.node.style));
   }
 }

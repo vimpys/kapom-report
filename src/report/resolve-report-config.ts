@@ -176,6 +176,7 @@ const hintsFor = (names: readonly string[], advice: (name: string) => string): O
 const REPORT_HINTS: OptionHints = {
   ...hintsFor(['compress', 'orientation', 'format', 'unit', 'encryption'], (name) => `put it in \`document\`: { document: { ${name}: … } }`),
   ...hintsFor(['author', 'subject', 'keywords', 'creator'], (name) => `put it in \`metadata\`: { metadata: { ${name}: … } }`),
+  fontSize: 'use `style.fontSize` for the table, or `typography` for one kind of text',
   fontFamily: 'use `font.defaultFamily`, or `typography` for one kind of text',
 };
 
