@@ -15,12 +15,14 @@ interface ResolvedNumberFormat {
 }
 
 function resolveNumberFormat(format?: NumberFormat): ResolvedNumberFormat {
+  const min = format?.minimumFractionDigits ?? format?.fractionDigits;
+  const max = format?.maximumFractionDigits ?? format?.fractionDigits;
+
+  // with only one end set, the default for the other gives way: `maximumFractionDigits: 0` means 0, not "2 to 0"
   return {
     locale: format?.locale ?? DEFAULT_NUMBER_FORMAT.locale,
-    minimumFractionDigits:
-      format?.minimumFractionDigits ?? format?.fractionDigits ?? DEFAULT_NUMBER_FORMAT.minimumFractionDigits,
-    maximumFractionDigits:
-      format?.maximumFractionDigits ?? format?.fractionDigits ?? DEFAULT_NUMBER_FORMAT.maximumFractionDigits,
+    minimumFractionDigits: min ?? Math.min(DEFAULT_NUMBER_FORMAT.minimumFractionDigits, max ?? Infinity),
+    maximumFractionDigits: max ?? Math.max(DEFAULT_NUMBER_FORMAT.maximumFractionDigits, min ?? 0),
   };
 }
 
@@ -93,7 +95,8 @@ export function roundDecimal(value: Decimalish, fractionDigits: number, numeric:
   const roundsUp = fraction.charAt(fractionDigits) >= '5';
   const digits = (roundsUp ? kept + 1n : kept).toString().padStart(fractionDigits + 1, '0');
   const point = digits.length - fractionDigits;
-  const minus = sign === '-' ? '-' : '';
+  // -0.004 rounds to 0.00: a minus sign on a zero reads as a mistake
+  const minus = sign === '-' && /[1-9]/.test(digits) ? '-' : '';
 
   return fractionDigits === 0 ? `${minus}${digits}` : `${minus}${digits.slice(0, point)}.${digits.slice(point)}`;
 }

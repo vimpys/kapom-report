@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Detail tables in the default `stacked` layout lost content without an error.** Their total row, "No data" message and per-column styles are now printed. A detail with groups, details of its own, carried totals or a multi-row header can't be stacked, so its table is drawn in the `below` layout instead.
+- A `fontFamily` set on one block no longer carries over to every block, table and page number after it.
+- `rowNumber` in `per-page` mode counts by the real page when several groups or detail tables share one, and no longer counts a row twice when a page break splits it.
+- Column widths in grouped and nested tables no longer depend on the block before the table. When space is short only the widest columns wrap, so short codes like `INV-1000` stay on one line, and a total's label no longer widens the first column.
+- A `keyValue` label or value too wide for its column wraps instead of running off the page.
+- Bold text and text in another font is measured in that font, so its reserved height matches what is drawn.
+- `numberFormat` with only `maximumFractionDigits` or only `minimumFractionDigits` works (`{ maximumFractionDigits: 0 }` used to throw a `RangeError`).
+- A small negative that rounds to zero prints `0.00`, not `-0.00`.
+- A custom `aggregate` that returns nothing leaves the cell empty instead of printing "undefined".
+- A group `by` function that returns null puts the row in "(unspecified)", as a key does, instead of crashing.
+
+### Changed
+
+- `kapom-report/advanced`: `computeColumnWidths` takes the rows in parts, each with the text style it is drawn in; `MeasureContext` has a new `measureWidth`, and `measureText` takes an optional font.
+
 ## [0.7.0] - 2026-12-28
 
 ### Added

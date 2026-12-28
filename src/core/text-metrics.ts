@@ -1,4 +1,6 @@
 import type { jsPDF } from 'jspdf';
+import type { TextStyle } from '../types/primitives';
+import { applyTextStyle } from './draw-text';
 
 /**
  * Wraps lines using real jsPDF (splitTextToSize reads the doc's current fontSize)
@@ -17,6 +19,18 @@ export function splitTextLines(
   doc.setFontSize(previousSize);
 
   return Array.isArray(split) ? (split as string[]) : [text];
+}
+
+/** runs `measure` with the doc in the given font, then puts the doc's own font back */
+export function withTextStyle<R>(doc: jsPDF, { fontSize, fontStyle, fontFamily }: TextStyle, measure: () => R): R {
+  const previousSize = doc.getFontSize();
+  const previousFont = doc.getFont();
+  applyTextStyle(doc, { fontSize, ...(fontStyle ? { fontStyle } : {}), ...(fontFamily ? { fontFamily } : {}) });
+  const result = measure();
+  doc.setFontSize(previousSize);
+  doc.setFont(previousFont.fontName, previousFont.fontStyle);
+
+  return result;
 }
 
 /** height per line in the doc's units — fontSize is always in pt, must divide by scaleFactor to convert units */

@@ -20,11 +20,10 @@ import type { BookmarkInput } from './bookmark';
 import { BookmarkCollector, resolveBookmarks, withoutBookmarks } from './bookmark';
 import { buildConfinedContext } from './confined-context';
 import { PdfCursor } from './cursor';
-import { drawText } from './draw-text';
+import { drawText, setDefaultFontFamily } from './draw-text';
 import type { PageBandLike } from './page-band';
 import { isBlockBand } from './page-band';
-import { deriveMeasureContext, measureBlocksHeight } from './measure-context';
-import { measureTextBlockHeight } from './text-metrics';
+import { deriveMeasureContext, measureBlocksHeight, textMeasures } from './measure-context';
 import type { PageNumberInput } from './page-number';
 import { renderPageNumber, resolvePageNumber } from './page-number';
 import type { Watermark, WatermarkInput } from './watermark';
@@ -112,7 +111,7 @@ export class RenderEngine {
   private readonly pageNumber: ReturnType<typeof resolvePageNumber>;
   private readonly bookmarks: BookmarkCollector | undefined;
   /** the report's default font family — passed to the watermark so it never inherits ambient font state */
-  private defaultFontFamily = 'helvetica';
+  private readonly defaultFontFamily: string;
 
   constructor(doc: jsPDF, options: RenderEngineOptions = {}) {
     this.doc = doc;
@@ -134,8 +133,10 @@ export class RenderEngine {
       // must happen before the first block renders — the constructor always runs before .render() anyway
       const defaultFamily = registerFonts(doc, options.font);
       doc.setFont(defaultFamily, 'normal');
-      this.defaultFontFamily = defaultFamily;
     }
+
+    this.defaultFontFamily = doc.getFont().fontName;
+    setDefaultFontFamily(doc, this.defaultFontFamily);
 
     // resolve band heights after fonts are registered (auto-measure needs the real font metrics)
     // and before the cursor is built (it reserves these heights from the content area)
@@ -173,7 +174,7 @@ export class RenderEngine {
       contentWidth: this.pageWidth - this.margins.left - this.margins.right,
       numeric: this.numeric,
       typography: this.typography,
-      measureText: (text, fontSize, maxWidth) => measureTextBlockHeight(this.doc, text, fontSize, maxWidth),
+      ...textMeasures(this.doc),
     };
 
     return measureBlocksHeight(blocks, measureCtx);

@@ -1,5 +1,5 @@
-import { formatDate } from '../format/date-format';
 import type { GroupResolver } from '../types/node';
+import { stringifyCell } from './column-resolver';
 
 export interface ResolvedGroup<T> {
   key: string;
@@ -25,17 +25,14 @@ export function splitGroups<T>(
   resolver: GroupResolver<T>,
 ): ResolvedGroup<T>[] {
   const by = resolver.by;
-  const keyOf =
-    typeof by === 'function'
-      ? by
-      : (row: T): string => {
-          const value = row[by];
-          if (value === null || value === undefined) return UNSPECIFIED_GROUP_KEY;
-          // a Date groups by the day it prints as, not by the exact time
-          const key = value instanceof Date && !Number.isNaN(value.getTime()) ? formatDate(value) : String(value);
+  const keyOf = (row: T): string => {
+    // a `by` function is typed to return a string, but `(row) => row.region` over real data can still be null
+    const value: unknown = typeof by === 'function' ? by(row) : row[by];
+    // the key is what prints: a Date groups by its day rather than the exact time, a missing value is ''
+    const key = stringifyCell(value, 'group key');
 
-          return key === '' ? UNSPECIFIED_GROUP_KEY : key;
-        };
+    return key === '' ? UNSPECIFIED_GROUP_KEY : key;
+  };
 
   const buckets = new Map<string, T[]>();
   for (const row of data) {

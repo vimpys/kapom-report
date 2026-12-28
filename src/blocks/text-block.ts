@@ -43,7 +43,7 @@ export class TextBlock implements MeasurableBlock {
   measureHeight(ctx: MeasureContext): number {
     const style = resolveTextStyle(ctx.typography, this.node.role, this.node.style);
 
-    return ctx.measureText(this.content, style.fontSize, ctx.contentWidth);
+    return ctx.measureText(this.content, style.fontSize, ctx.contentWidth, style);
   }
 
   /** text longer than a page starts where it is and flows on; anything shorter stays in one piece */

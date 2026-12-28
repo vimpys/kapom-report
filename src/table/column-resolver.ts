@@ -77,7 +77,7 @@ const isPresent = (value: Decimalish | undefined): value is Decimalish => value 
  * the page as the literal "[object Object]". Nobody means that, and it is the kind of thing only
  * noticed after printing, so it is reported with the column and row like any other bad cell.
  */
-function stringifyCell(value: unknown, context: string): string {
+export function stringifyCell(value: unknown, context: string): string {
   if (isBlank(value)) return '';
 
   if (value instanceof Date) {
@@ -368,9 +368,9 @@ export function resolveAggregateRow<T>(
       // from the user's own code rather than their data source, so a non-numeric string is read as
       // a deliberate literal ('n/a', '—' for "no meaningful total") and printed verbatim instead of
       // being rejected — it used to go through Intl and land on the page as "NaN".
-      const custom = col.aggregate(rows);
+      const custom: unknown = col.aggregate(rows);
 
-      if (!isFiniteDecimalish(custom)) return String(custom);
+      if (!isFiniteDecimalish(custom)) return stringifyCell(custom, `${cellContext(col.header)} total`);
 
       // the column may well hold text here, so only its numbers have a say in the format
       const inferFormat = (): NumberFormat =>

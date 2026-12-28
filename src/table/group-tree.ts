@@ -69,22 +69,25 @@ export function buildGroupTree<T>(
 }
 
 /**
- * Flattens every cell row across the whole tree in render order (each leaf's body + every
- * level's foot) — used to compute a single set of column widths across every segment (keeps column lines aligned across the whole table)
+ * Every cell row across the whole tree, body rows and subtotals apart (they're drawn in different
+ * fonts) — used to compute a single set of column widths across every segment (keeps column lines aligned across the whole table)
  */
-export function flattenGroupTreeRows<T>(tree: readonly GroupTreeNode<T>[]): string[][] {
-  const rows: string[][] = [];
+export function flattenGroupTreeRows<T>(tree: readonly GroupTreeNode<T>[]): { body: string[][]; foots: string[][] } {
+  const body: string[][] = [];
+  const foots: string[][] = [];
   for (const node of tree) {
     if (node.children) {
-      rows.push(...flattenGroupTreeRows(node.children));
+      const nested = flattenGroupTreeRows(node.children);
+      for (const row of nested.body) body.push(row);
+      for (const row of nested.foots) foots.push(row);
     } else if (node.body) {
-      rows.push(...node.body);
+      for (const row of node.body) body.push(row);
     }
 
-    if (node.foot) rows.push(node.foot);
+    if (node.foot) foots.push(node.foot);
   }
 
-  return rows;
+  return { body, foots };
 }
 
 /** total group count across every level of the tree (used to estimate height in measureHeight) */

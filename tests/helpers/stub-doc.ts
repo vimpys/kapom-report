@@ -8,7 +8,8 @@ export const SCALE_FACTOR = 72 / 25.4;
  * stub เฉพาะ surface ที่ core/blocks แตะจริง — A4 mm
  * ใช้ร่วมกันทั้ง engine/block tests กันโค้ด stub กระจัดกระจาย
  */
-export function makeStubDoc(splitInto: string[] = ['line1']) {
+/** splitInto = null → ข้อความไม่ถูกตัดบรรทัด */
+export function makeStubDoc(splitInto: string[] | null = ['line1']) {
   const state = {
     fontSize: 16,
     font: { fontName: 'helvetica', fontStyle: 'normal' },
@@ -41,7 +42,7 @@ export function makeStubDoc(splitInto: string[] = ['line1']) {
     }),
     getFontList: vi.fn(() => ({ helvetica: ['normal', 'bold', 'italic', 'bolditalic'], THSarabun: ['normal', 'bold'], Sarabun: ['normal', 'bold'] })),
     getLineHeightFactor: vi.fn(() => 1.15),
-    splitTextToSize: vi.fn((): string[] => splitInto),
+    splitTextToSize: vi.fn((text: string): string[] => splitInto ?? [text]),
     setTextColor: vi.fn(),
     setDrawColor: vi.fn(),
     setFillColor: vi.fn(),

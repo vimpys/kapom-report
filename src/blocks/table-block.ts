@@ -2,7 +2,7 @@ import { autoTable } from 'jspdf-autotable';
 import type { RowInput, Styles, UserOptions } from 'jspdf-autotable';
 import { withoutBookmarks } from '../core/bookmark';
 import type { MeasurableBlock, MeasureContext, RenderContext } from '../core/context';
-import { applyTextStyle, drawText } from '../core/draw-text';
+import { applyTextStyle, defaultFontFamily, drawText } from '../core/draw-text';
 import { KapomError } from '../core/errors';
 import { containsThai, isBuiltinStandardFont, thaiGlyphError } from '../core/font-guard';
 import { sum } from '../core/layout-math';
@@ -28,6 +28,7 @@ import {
   visibleColumns,
 } from '../table/column-resolver';
 import { assertFixedWidthsFit, computeColumnWidths } from '../table/column-width';
+import type { MeasuredRows } from '../table/column-width';
 import { splitGroups } from '../table/group-resolver';
 import type { GroupTreeNode } from '../table/group-tree';
 import {
@@ -37,7 +38,7 @@ import {
 } from '../table/group-tree';
 import { buildHeadRows } from '../table/head-rows';
 import type { ReportColumn, ResolvedAlign, RowNumberColumn } from '../types/column';
-import { columnDepth, DEFAULT_ROW_NUMBER_MODE, flattenColumns, isAggregatableColumn, resolveColumnAlign } from '../types/column';
+import { columnDepth, DEFAULT_ROW_NUMBER_MODE, flattenColumns, isAggregatableColumn, isColumnGroup, resolveColumnAlign } from '../types/column';
 import type { GroupResolver, TableNode, TableStyleOptions } from '../types/node';
 import { DEFAULT_NESTED_LAYOUT } from '../types/node';
 import type { CellStyle, RGB, TextStyle } from '../types/primitives';
@@ -301,7 +302,7 @@ export class TableBlock<T> implements MeasurableBlock {
     return (headRows + this.node.data.length + footRows) * rowHeight;
   }
 
-  /** the foot counts too: AutoTable repeats it on every page, so it takes room on the first one */
+  /** the foot counts too: a table short enough to end on this page needs room for it */
   private measureFlatStart(ctx: MeasureContext): number {
     const { rowHeight, footRows, headRows } = this.measureBasis(ctx);
 
@@ -360,13 +361,29 @@ export class TableBlock<T> implements MeasurableBlock {
     return height + footRows * rowHeight;
   }
 
+  /**
+   * 'stacked' puts the master row and its detail rows in one flat table, which has no place for a
+   * detail with groups, details or carried totals of its own, nor for a header of several rows on
+   * either side. Such a table is drawn 'below' instead, where every detail is a complete table.
+   */
+  private nestedLayout(): 'stacked' | 'below' {
+    const layout = this.node.nestedLayout ?? DEFAULT_NESTED_LAYOUT;
+    if (layout === 'below') return layout;
+
+    const isFlat = (child: TableBlock<unknown> | undefined): boolean =>
+      !child || !(child.node.group || child.node.nested || child.node.carryForward || child.node.columns.some(isColumnGroup));
+    const canStack = !this.node.columns.some(isColumnGroup) && this.resolveNestedChildren().every(isFlat);
+
+    return canStack ? 'stacked' : 'below';
+  }
+
   /** a first row with a detail table keeps that detail's own header and first rows with it */
   private measureNestedStart(ctx: MeasureContext): number {
     const { rowHeight, headRows } = this.measureBasis(ctx);
     const child = this.resolveNestedChildren()[0];
     if (!child) return (headRows + MIN_START_ROWS) * rowHeight;
 
-    if ((this.node.nestedLayout ?? DEFAULT_NESTED_LAYOUT) === 'below') {
+    if (this.nestedLayout() === 'below') {
       return (headRows + 1) * rowHeight + child.minStartHeight(ctx);
     }
 
@@ -422,27 +439,30 @@ export class TableBlock<T> implements MeasurableBlock {
   }
 
   /**
-   * One fixed set of column widths measured from every row across the whole table (head + all
-   * body/segment rows + foot) — shared by the grouped and nested paths so their column lines stay
-   * aligned across the separate AutoTable segments they emit. Measured at detailRow's fontSize
-   * (the size the body actually uses).
+   * One fixed set of column widths measured from every row across the whole table — shared by the
+   * grouped and nested paths so their column lines stay aligned across the separate AutoTable
+   * segments they emit. Each kind of row is measured in the font it's drawn in.
    */
   private resolveColumnWidths(
     ctx: RenderContext,
     columns: readonly ReportColumn<T>[],
-    head: readonly string[],
-    middle: readonly (readonly string[])[],
-    foot: readonly string[] | undefined,
+    rows: {
+      head: readonly string[];
+      body: readonly (readonly string[])[];
+      subtotals?: readonly (readonly string[])[];
+      foot: readonly string[] | undefined;
+    },
   ): number[] {
-    const allRows: (readonly string[])[] = [head, ...middle, ...(foot ? [foot] : [])];
+    const { columnHeader, detailRow, groupFooter, summary } = ctx.typography;
+    const labelIndex = firstAggregateLabelIndex(columns);
+    const parts: MeasuredRows[] = [
+      { rows: [rows.head], style: columnHeader },
+      { rows: rows.body, style: detailRow },
+      { rows: rows.subtotals ?? [], style: groupFooter, labelIndex },
+      { rows: rows.foot ? [rows.foot] : [], style: summary, labelIndex },
+    ];
 
-    return computeColumnWidths(
-      ctx.doc,
-      allRows,
-      columns.map((col) => col.width),
-      ctx.contentWidth,
-      ctx.typography.detailRow.fontSize,
-    );
+    return computeColumnWidths(ctx.doc, parts, columns.map((col) => col.width), ctx.contentWidth);
   }
 
   /**
@@ -457,7 +477,7 @@ export class TableBlock<T> implements MeasurableBlock {
     content: ResolvedTableContent,
   ): { labelIndex: number; widths: number[]; columnStyles: Record<string, Partial<Styles>> } {
     const labelIndex = firstAggregateLabelIndex(columns);
-    const widths = this.resolveColumnWidths(ctx, columns, content.head, content.body, content.foot);
+    const widths = this.resolveColumnWidths(ctx, columns, content);
     const columnStyles = this.buildFixedColumnStyles(content.aligns, columns, widths);
 
     return { labelIndex, widths, columnStyles };
@@ -517,7 +537,7 @@ export class TableBlock<T> implements MeasurableBlock {
     const perPage = createPerPageRowNumberState();
     const columns = visibleColumns(this.node.columns);
     const content = resolveTableContent(this.node, ctx.numeric);
-    if ((this.node.nestedLayout ?? DEFAULT_NESTED_LAYOUT) === 'stacked') {
+    if (this.nestedLayout() === 'stacked') {
       this.renderFlatWithNestedStacked(ctx, columns, content, perPage);
     } else {
       this.renderFlatWithNested(ctx, columns, content, perPage);
@@ -701,7 +721,7 @@ export class TableBlock<T> implements MeasurableBlock {
     const childColumns = visibleColumns(child.columns);
     const childContent = resolveTableContent(child, ctx.numeric);
     const gridCols = Math.max(masterColumns.length, childColumns.length);
-    const fontName = ctx.doc.getFont().fontName;
+    const fontName = defaultFontFamily(ctx.doc);
     const bold = this.styles.resolveSupportedFontStyle(ctx.doc, fontName, 'bold');
 
     const identityStyle: Partial<Styles> = {
@@ -720,13 +740,32 @@ export class TableBlock<T> implements MeasurableBlock {
       fitRowToGrid(identity, masterAligns, 'data', gridCols, identityStyle), // row 2: this master row's values
       fitRowToGrid(childContent.head, childContent.aligns, 'header', gridCols, childHeadStyle), // row 3: child labels
     ];
-    const body: RowInput[] = childContent.body.map((r) => fitRowToGrid(r, childContent.aligns, 'data', gridCols));
+    const body: RowInput[] =
+      child.data.length > 0
+        ? childContent.body.map((r) => fitRowToGrid(r, childContent.aligns, 'data', gridCols))
+        : [[{ content: normalizeText(child.noDataText ?? DEFAULT_NO_DATA_TEXT), colSpan: gridCols, styles: { halign: 'center' } }]];
+    const foot =
+      childContent.foot && child.data.length > 0
+        ? [fitRowToGrid(childContent.foot, childContent.aligns, 'data', gridCols)]
+        : undefined;
+    const styleCell = childBlock.cellHook(childContent.aligns, childColumns, child.data, child.style);
+    const willDrawCell = childBlock.perPageRowNumberHook(ctx, childColumns, createPerPageRowNumberState());
 
     this.runAutoTable(ctx, {
       head,
       body,
+      ...(foot ? { foot } : {}),
       headStyles: this.styles.resolveHeadStyles(ctx),
       bodyStyles: this.styles.resolveTokenStyles(ctx, ctx.typography.detailRow),
+      footStyles: childBlock.styles.resolveFootStyles(ctx, ctx.typography.summary),
+      didParseCell: (data) => {
+        if (data.section === 'body') {
+          Object.assign(data.cell.styles, cellStyleToAutoTableStyles(childColumns[data.column.index]?.cellStyle));
+        }
+
+        styleCell(data);
+      },
+      ...(willDrawCell ? { willDrawCell } : {}),
     });
   }
 
@@ -752,7 +791,8 @@ export class TableBlock<T> implements MeasurableBlock {
     const carried = this.node.carryForward
       ? [resolveCarriedTotals(columns, this.node.data, [], ctx.numeric).longest]
       : [];
-    const widths = this.resolveColumnWidths(ctx, columns, head, [...flattenGroupTreeRows(tree), ...carried], grandFoot);
+    const { body, foots } = flattenGroupTreeRows(tree);
+    const widths = this.resolveColumnWidths(ctx, columns, { head, body, subtotals: [...foots, ...carried], foot: grandFoot });
     const columnStyles = this.buildFixedColumnStyles(aligns, columns, widths);
 
     const { bandHeight, rowEstimate } = this.estimateRowMetrics(ctx);
@@ -888,8 +928,8 @@ export class TableBlock<T> implements MeasurableBlock {
   /**
    * `rowNumber` mode 'per-page' can only be resolved once AutoTable has actually decided which
    * page a row lands on — willDrawCell fires per body cell right after that decision (addPage()
-   * has already run for this row if needed) and right before it's drawn, so `data.pageNumber` is
-   * the real, final page number. Returns undefined (no hook attached) when this segment has no
+   * has already run for this row if needed) and right before it's drawn, so the doc's current page
+   * is the real one (`data.pageNumber` isn't: it counts pages of this AutoTable run from 1). Returns undefined (no hook attached) when this segment has no
    * 'per-page' rowNumber column, so the common case pays nothing extra.
    */
   private perPageRowNumberHook(
@@ -910,8 +950,12 @@ export class TableBlock<T> implements MeasurableBlock {
       const col = perPageColumns.get(data.column.index);
       if (!col) return;
 
-      if (state.page !== data.pageNumber) {
-        state.page = data.pageNumber;
+      // the rest of a row the page break cut in two: its number is on the page where it started
+      if (data.row.index < 0) return;
+
+      const page = ctx.doc.getCurrentPageInfo().pageNumber;
+      if (state.page !== page) {
+        state.page = page;
         state.counts.clear();
       }
 
@@ -923,7 +967,7 @@ export class TableBlock<T> implements MeasurableBlock {
 
       // AutoTable draws this cell's text itself, bypassing the drawText facade guard entirely —
       // re-check here the same way assertThaiCellsRenderable does, since a user's formatter could return anything
-      const fontName = ctx.doc.getFont().fontName;
+      const fontName = defaultFontFamily(ctx.doc);
       if (isBuiltinStandardFont(fontName) && containsThai(text)) {
         throw thaiGlyphError(fontName, text);
       }
@@ -984,7 +1028,7 @@ export class TableBlock<T> implements MeasurableBlock {
     // child's indent (see renderNestedChild), since that overrides ctx.margins, not the cursor
     doc.rect(margins.left, cursor.y, contentWidth, bandHeight, 'F');
 
-    const fontName = token.fontFamily ?? doc.getFont().fontName;
+    const fontName = token.fontFamily ?? defaultFontFamily(doc);
     applyTextStyle(doc, {
       ...token,
       fontStyle: this.styles.resolveSupportedFontStyle(doc, fontName, token.fontStyle),
@@ -1068,7 +1112,7 @@ export class TableBlock<T> implements MeasurableBlock {
    * registered a font (the normal path) skips the whole scan at no cost.
    */
   private assertThaiCellsRenderable(ctx: RenderContext, options: UserOptions): void {
-    const fontName = ctx.doc.getFont().fontName;
+    const fontName = defaultFontFamily(ctx.doc);
     if (!isBuiltinStandardFont(fontName)) return;
 
     for (const section of [options.head, options.body, options.foot]) {
@@ -1100,9 +1144,9 @@ export class TableBlock<T> implements MeasurableBlock {
         bottom: pageHeight - ctx.contentBottom,
         left: ctx.margins.left,
       },
-      // AutoTable has its own default font, 'helvetica', and doesn't inherit from doc.getFont() —
-      // the doc's current font must be passed explicitly, or a registered Thai font would have no effect on the table at all
-      styles: { font: ctx.doc.getFont().fontName },
+      // AutoTable has its own default font, 'helvetica', and doesn't know the report's —
+      // it must be passed explicitly, or a registered Thai font would have no effect on the table at all
+      styles: { font: defaultFontFamily(ctx.doc) },
       // AutoTable's default repeats the foot on every page, where a total of the whole table or group
       // reads as that page's own; with 'lastPage' it still keeps the last row together with the foot
       showFoot: 'lastPage',

@@ -5,15 +5,14 @@ import { makeStubDoc, SCALE_FACTOR } from '../helpers/stub-doc';
 
 // stub: getTextWidth = 2 หน่วย/ตัวอักษร, padding = 10/SCALE_FACTOR ต่อ column
 const PAD = 10 / SCALE_FACTOR;
+const part = (...rows: string[][]) => [{ rows, style: { fontSize: 10 } }];
 
 describe('computeColumnWidths', () => {
   it('scale ให้รวมพอดี contentWidth ตามสัดส่วนความกว้างธรรมชาติ', () => {
     const { doc } = makeStubDoc();
     const widths = computeColumnWidths(
       doc,
-      [
-        ['aaaa', 'aaaaaaaa'], // 8 กับ 16 หน่วย + pad
-      ],
+      part(['aaaa', 'aaaaaaaa']), // 8 กับ 16 หน่วย + pad
       [undefined, undefined],
       100,
     );
@@ -30,7 +29,7 @@ describe('computeColumnWidths', () => {
     const { doc } = makeStubDoc();
     const widths = computeColumnWidths(
       doc,
-      [['xx', 'yy', 'zz']],
+      part(['xx', 'yy', 'zz']),
       [30, undefined, undefined],
       100,
     );
@@ -44,10 +43,7 @@ describe('computeColumnWidths', () => {
     const { doc } = makeStubDoc();
     const widths = computeColumnWidths(
       doc,
-      [
-        ['short\nlongerline', ''],
-        ['', 'abc'],
-      ],
+      part(['short\nlongerline', ''], ['', 'abc']),
       [undefined, undefined],
       1000, // กว้างพอไม่ต้อง scale... แต่ flex จะถูกยืดเต็ม
       // ยืดเต็ม 1000 → ตรวจแค่สัดส่วน
@@ -58,9 +54,26 @@ describe('computeColumnWidths', () => {
     expect(ratio).toBeCloseTo((20 + PAD) / (6 + PAD), 6);
   });
 
+  it('เนื้อหากว้างเกิน → หดเฉพาะคอลัมน์ที่กว้างที่สุด คอลัมน์แคบได้เท่าที่ต้องการ', () => {
+    const { doc } = makeStubDoc();
+    const widths = computeColumnWidths(doc, part(['INV-1000', 'a'.repeat(100), 'b'.repeat(80)]), [undefined, undefined, undefined], 100);
+
+    expect(widths[0]).toBeCloseTo(16 + PAD, 6);
+    expect(widths[1]).toBeCloseTo((100 - 16 - PAD) / 2, 6);
+    expect(widths[2]).toBeCloseTo((100 - 16 - PAD) / 2, 6);
+  });
+
+  it('label ของแถวรวมใช้ที่ร่วมกับช่องว่างถัดไป ไม่ดันคอลัมน์แรกให้กว้าง', () => {
+    const { doc } = makeStubDoc();
+    const total = [{ rows: [['Total North', '', '5']], style: { fontSize: 10 }, labelIndex: 0 }];
+    const [first = 0, second = 0] = computeColumnWidths(doc, [...part(['1', 'a'.repeat(20), '5']), ...total], [undefined, undefined, undefined], 100);
+
+    expect(first / second).toBeCloseTo((2 + PAD) / (40 + PAD), 6);
+  });
+
   it('restore fontSize เดิมหลังวัดเสมอ', () => {
     const { stub, doc } = makeStubDoc();
-    computeColumnWidths(doc, [['x']], [undefined], 100);
+    computeColumnWidths(doc, part(['x']), [undefined], 100);
 
     const calls = stub.setFontSize.mock.calls.map((args) => args[0]);
     expect(calls).toEqual([10, 16]);
@@ -68,7 +81,7 @@ describe('computeColumnWidths', () => {
 
   it('วัดที่ fontSize ที่ส่งเข้ามา (typography.detailRow) ไม่ hardcode 10 (ค้างแก้ #3)', () => {
     const { stub, doc } = makeStubDoc();
-    computeColumnWidths(doc, [['x']], [undefined], 100, 14);
+    computeColumnWidths(doc, [{ rows: [['x']], style: { fontSize: 14 } }], [undefined], 100);
 
     const calls = stub.setFontSize.mock.calls.map((args) => args[0]);
     expect(calls).toEqual([14, 16]); // วัดที่ 14 แล้ว restore 16 เดิม
@@ -100,6 +113,6 @@ describe('assertFixedWidthsFit — fixed width ที่เกินหน้า
   it('computeColumnWidths บังคับ guard เดียวกัน (grouped/nested เรียกผ่านตัวนี้)', () => {
     const { doc } = makeStubDoc();
 
-    expect(() => computeColumnWidths(doc, [['a', 'b']], [120, 120], 180)).toThrow(KapomLayoutError);
+    expect(() => computeColumnWidths(doc, part(['a', 'b']), [120, 120], 180)).toThrow(KapomLayoutError);
   });
 });

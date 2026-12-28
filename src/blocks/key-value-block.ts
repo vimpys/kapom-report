@@ -1,8 +1,12 @@
+import type { jsPDF } from 'jspdf';
+import { anchorX } from '../core/anchor';
 import type { MeasurableBlock, MeasureContext, RenderContext } from '../core/context';
 import { applyTextStyle, drawText } from '../core/draw-text';
 import { KapomError, KapomLayoutError } from '../core/errors';
 import { drawFlowingLines, linesStartHeight } from '../core/flow-lines';
-import { lineHeightOf } from '../core/text-metrics';
+import { sum } from '../core/layout-math';
+import { textMeasures } from '../core/measure-context';
+import { lineHeightOf, splitTextLines, withTextStyle } from '../core/text-metrics';
 import { normalizeText } from '../core/text-normalizer';
 import type { KeyValueNode } from '../types/node';
 import type { TextStyle } from '../types/primitives';
@@ -10,12 +14,16 @@ import { DEFAULT_TEXT_STYLE } from './text-block';
 
 /** gap between the widest label and the value column when labelWidth is auto (mm) */
 const AUTO_LABEL_GAP = 3;
+/** the most of the width labels may take */
+const MAX_LABEL_SHARE = 0.8;
+/** so text that exactly fits isn't wrapped by float noise */
+const WRAP_TOLERANCE = 0.01;
 
 /**
  * label + value pairs as aligned rows — labels bold by default, both styles merged over
  * DEFAULT_TEXT_STYLE (3-layer merge, same color-bleed guard as TextBlock: a style that doesn't
  * set `color` must still fall back to black, not inherit whatever the previous block left).
- * Single-line by design: labels/values are drawn as-is without wrapping (see KeyValueNode JSDoc).
+ * A label or value too wide for its column wraps on to lines of its own.
  */
 export class KeyValueBlock implements MeasurableBlock {
   private readonly rows: ReadonlyArray<readonly [string, string]>;
@@ -40,56 +48,81 @@ export class KeyValueBlock implements MeasurableBlock {
     this.valueStyle = { ...DEFAULT_TEXT_STYLE, ...node.valueStyle };
   }
 
-  private measureRow(ctx: MeasureContext): number {
-    // measureText with an unbounded width = one line's height at that fontSize (no wrapping here)
-    const labelLine = ctx.measureText('X', this.labelStyle.fontSize, Number.MAX_SAFE_INTEGER);
-    const valueLine = ctx.measureText('X', this.valueStyle.fontSize, Number.MAX_SAFE_INTEGER);
+  /** the label column's width — the widest label plus a gap unless set, and never so wide that values have nowhere to go */
+  private labelWidth(contentWidth: number, measureWidth: MeasureContext['measureWidth']): number {
+    const width =
+      this.node.labelWidth ??
+      Math.max(...this.rows.map(([label]) => measureWidth(label, this.labelStyle))) + AUTO_LABEL_GAP;
 
-    return Math.max(labelLine, valueLine);
+    return Math.min(width, contentWidth * MAX_LABEL_SHARE);
+  }
+
+  /** the height of one line: labels and values share a baseline, so the larger font sets it */
+  private measureLine(ctx: MeasureContext): number {
+    return Math.max(
+      ctx.measureText('X', this.labelStyle.fontSize, ctx.contentWidth),
+      ctx.measureText('X', this.valueStyle.fontSize, ctx.contentWidth),
+    );
   }
 
   measureHeight(ctx: MeasureContext): number {
-    return this.rows.length * this.measureRow(ctx);
+    const labelWidth = this.labelWidth(ctx.contentWidth, ctx.measureWidth);
+    const linesOf = (text: string, style: TextStyle, width: number): number =>
+      Math.round(
+        ctx.measureText(text, style.fontSize, width + WRAP_TOLERANCE, style) /
+          ctx.measureText('X', style.fontSize, ctx.contentWidth),
+      );
+    const lineCounts = this.rows.map(([label, value]) =>
+      Math.max(
+        linesOf(label, this.labelStyle, labelWidth),
+        linesOf(value, this.valueStyle, ctx.contentWidth - labelWidth),
+      ),
+    );
+
+    return sum(lineCounts) * this.measureLine(ctx);
   }
 
   minStartHeight(ctx: MeasureContext): number {
-    return linesStartHeight(ctx, this.measureHeight(ctx), this.measureRow(ctx));
+    return linesStartHeight(ctx, this.measureHeight(ctx), this.measureLine(ctx));
   }
 
   render(ctx: RenderContext): void {
     const { doc, cursor, contentWidth } = ctx;
-    const valueAlign = this.node.valueAlign ?? 'left';
-
     const pitch = Math.max(
       lineHeightOf(doc, this.labelStyle.fontSize),
       lineHeightOf(doc, this.valueStyle.fontSize),
     );
-    const labelWidth = this.node.labelWidth ?? this.autoLabelWidth(ctx);
+    const labelWidth = this.labelWidth(contentWidth, textMeasures(doc).measureWidth);
+    const valueWidth = contentWidth - labelWidth;
 
-    drawFlowingLines(ctx, this.rows, pitch, (rows) => rows.forEach(([label, value], i) => {
-      // cursor.y is the box's top edge; jsPDF wants the baseline — shift down one pitch (like TextBlock)
-      const baseline = cursor.y + (i + 1) * pitch;
+    drawFlowingLines(ctx, this.wrapRows(doc, labelWidth, valueWidth), pitch, (lines) => {
+      lines.forEach(({ label, value }, i) => {
+        // cursor.y is the box's top edge; jsPDF wants the baseline — shift down one pitch (like TextBlock)
+        const baseline = cursor.y + (i + 1) * pitch;
 
-      applyTextStyle(doc, this.labelStyle);
-      drawText(doc, label, cursor.x, baseline);
+        applyTextStyle(doc, this.labelStyle);
+        drawText(doc, label, cursor.x, baseline);
 
-      applyTextStyle(doc, this.valueStyle);
-      const free = contentWidth - labelWidth - doc.getTextWidth(value);
-      const valueX =
-        valueAlign === 'right'
-          ? cursor.x + labelWidth + Math.max(0, free)
-          : valueAlign === 'center'
-            ? cursor.x + labelWidth + Math.max(0, free / 2)
-            : cursor.x + labelWidth;
-      drawText(doc, value, valueX, baseline);
-    }));
+        applyTextStyle(doc, this.valueStyle);
+        const x = anchorX(this.node.valueAlign ?? 'left', cursor.x + labelWidth, valueWidth, doc.getTextWidth(value));
+        drawText(doc, value, x, baseline);
+      });
+    });
   }
 
-  /** widest label at the label style's font + a small gap — measured against the real font metrics */
-  private autoLabelWidth(ctx: RenderContext): number {
-    applyTextStyle(ctx.doc, this.labelStyle);
-    const widest = Math.max(...this.rows.map(([label]) => ctx.doc.getTextWidth(label)));
+  /** every printed line; a label or value too wide for its column wraps on to lines of its own */
+  private wrapRows(doc: jsPDF, labelWidth: number, valueWidth: number): { label: string; value: string }[] {
+    const wrap = (text: string, style: TextStyle, width: number): string[] =>
+      withTextStyle(doc, style, () => splitTextLines(doc, text, style.fontSize, width + WRAP_TOLERANCE));
 
-    return widest + AUTO_LABEL_GAP;
+    return this.rows.flatMap(([label, value]) => {
+      const labelLines = wrap(label, this.labelStyle, labelWidth);
+      const valueLines = wrap(value, this.valueStyle, valueWidth);
+
+      return Array.from({ length: Math.max(labelLines.length, valueLines.length) }, (_, i) => ({
+        label: labelLines[i] ?? '',
+        value: valueLines[i] ?? '',
+      }));
+    });
   }
 }

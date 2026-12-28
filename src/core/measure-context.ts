@@ -1,5 +1,6 @@
+import type { jsPDF } from 'jspdf';
 import type { MeasurableBlock, MeasureContext, RenderContext } from './context';
-import { measureTextBlockHeight } from './text-metrics';
+import { measureTextBlockHeight, withTextStyle } from './text-metrics';
 
 /**
  * Total natural height of a list of blocks — the "composite measure" every composite shares
@@ -34,6 +35,15 @@ export function measureBlocksStartHeight(
   return height;
 }
 
+/** the text-measuring half of a MeasureContext — always in the font the text will be drawn in, never the one the doc happens to be in */
+export function textMeasures(doc: jsPDF): Pick<MeasureContext, 'measureText' | 'measureWidth'> {
+  return {
+    measureText: (text, fontSize, maxWidth, font) =>
+      withTextStyle(doc, { fontStyle: 'normal', ...font, fontSize }, () => measureTextBlockHeight(doc, text, fontSize, maxWidth)),
+    measureWidth: (text, style) => withTextStyle(doc, style, () => doc.getTextWidth(text)),
+  };
+}
+
 /**
  * Builds a MeasureContext from an existing RenderContext — used by composite blocks
  * (stack/section) that need to measure each child "in the middle of" rendering, to do
@@ -47,7 +57,6 @@ export function deriveMeasureContext(ctx: RenderContext): MeasureContext {
     contentHeight: ctx.contentBottom - ctx.contentTop,
     numeric: ctx.numeric,
     typography: ctx.typography,
-    measureText: (text, fontSize, maxWidth) =>
-      measureTextBlockHeight(ctx.doc, text, fontSize, maxWidth),
+    ...textMeasures(ctx.doc),
   };
 }

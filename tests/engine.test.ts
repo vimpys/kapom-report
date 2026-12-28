@@ -91,6 +91,7 @@ describe('RenderEngine — MeasureContext.measureText', () => {
 
     engine.createMeasureContext().measureText('x', 22, 100);
 
-    expect(stub.setFontSize.mock.calls).toEqual([[22], [16]]);
+    expect(stub.setFontSize.mock.calls[0]).toEqual([22]);
+    expect(stub.setFontSize.mock.calls.at(-1)).toEqual([16]);
   });
 });

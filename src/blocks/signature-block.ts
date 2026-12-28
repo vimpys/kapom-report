@@ -56,7 +56,7 @@ export class SignatureBlock implements MeasurableBlock {
   measureHeight(ctx: MeasureContext): number {
     const columnWidth = this.columnWidth(ctx.contentWidth);
     const labelHeights = this.slots.map((slot) =>
-      ctx.measureText(slot.label, this.style.fontSize, columnWidth),
+      ctx.measureText(slot.label, this.style.fontSize, columnWidth, this.style),
     );
 
     return this.signHeight + this.labelGap + Math.max(...labelHeights);

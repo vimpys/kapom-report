@@ -220,8 +220,7 @@ export interface RowNode<T> {
 /**
  * label + value pairs as aligned rows (quotation meta, totals, document properties) — the label
  * column is bold by default; labelWidth omitted = widest label measured from the actual font.
- * Labels/values are single-line by design (no wrapping) — for wrapped content compose a RowNode
- * of text blocks instead.
+ * A label or value too wide for its column wraps on to the next line.
  */
 export interface KeyValueNode {
   type: 'keyValue';

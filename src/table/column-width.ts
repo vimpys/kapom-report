@@ -1,9 +1,16 @@
 import type { jsPDF } from 'jspdf';
 import { KapomLayoutError } from '../core/errors';
 import { sum } from '../core/layout-math';
+import { withTextStyle } from '../core/text-metrics';
+import type { TextStyle } from '../types/primitives';
 
-/** fallback when fontSize isn't provided — matches AutoTable's default and DEFAULT_TYPOGRAPHY.detailRow */
-const AUTOTABLE_FONT_SIZE = 10;
+/** rows that share a font — a bold header is wider than the same words in the body */
+export interface MeasuredRows {
+  rows: readonly (readonly string[])[];
+  style: TextStyle;
+  /** the column whose text is a label drawn across the empty cells after it (a total row), so it doesn't need that column to itself */
+  labelIndex?: number;
+}
 
 /** trims float noise so an error reads "180" rather than "179.99999999999997" */
 function round(value: number): number {
@@ -47,6 +54,60 @@ function paddingAllowance(doc: jsPDF): number {
   return (2 * 5) / doc.internal.scaleFactor;
 }
 
+/** the width each column would like: its longest line, in the font that line is drawn in */
+function naturalWidths(doc: jsPDF, parts: readonly MeasuredRows[], columnCount: number): number[] {
+  const pad = paddingAllowance(doc);
+  const widths = Array.from({ length: columnCount }, () => pad);
+  const labels: { from: number; to: number; width: number }[] = [];
+
+  for (const { rows, style, labelIndex = -1 } of parts) {
+    withTextStyle(doc, style, () => {
+      for (const row of rows) {
+        row.forEach((cell, index) => {
+          if (cell === '') return;
+          const width = pad + Math.max(...cell.split('\n').map((line) => doc.getTextWidth(line)));
+          if (index !== labelIndex) {
+            widths[index] = Math.max(widths[index] ?? 0, width);
+
+            return;
+          }
+
+          const next = row.findIndex((text, i) => i > index && text !== '');
+          labels.push({ from: index, to: next === -1 ? columnCount : next, width });
+        });
+      }
+    });
+  }
+
+  // a label only widens its column by what the cells it spans don't already give it
+  for (const { from, to, width } of labels) {
+    const missing = width - sum(widths.slice(from, to));
+    if (missing > 0) widths[from] = (widths[from] ?? 0) + missing;
+  }
+
+  return widths;
+}
+
+/**
+ * Makes the widths total exactly `target`. Spare room is shared out in proportion; when there isn't
+ * enough, only the widest columns give way — a long description wraps, an invoice number doesn't.
+ */
+function fitToWidth(widths: readonly number[], target: number): number[] {
+  const total = sum(widths);
+  if (total <= target) return widths.map((width) => (width * target) / total);
+
+  let room = target;
+  let cap = 0;
+  const ascending = [...widths].sort((a, b) => a - b);
+  for (const [index, width] of ascending.entries()) {
+    cap = room / (ascending.length - index);
+    if (width > cap) break;
+    room -= width;
+  }
+
+  return widths.map((width) => Math.min(width, cap));
+}
+
 /**
  * Fixes a single set of column widths up front — necessary for a grouped table, where each
  * group is a separate autoTable (letting each one compute its own auto widths would make
@@ -55,64 +116,20 @@ function paddingAllowance(doc: jsPDF): number {
  * No need to distribute widths exactly like AutoTable's internal algorithm does —
  * as long as every segment uses the same set of values, the column lines stay aligned across the whole report;
  * text wider than what was measured, AutoTable wraps on its own (the row gets taller, it doesn't overflow)
- *
- * @param fontSize must match the fontSize the body actually uses (typography.detailRow once resolved —
- *   it used to be hardcoded to 10, which measured wrong whenever a user overrode typography)
  */
 export function computeColumnWidths(
   doc: jsPDF,
-  rows: readonly (readonly string[])[],
+  parts: readonly MeasuredRows[],
   userWidths: readonly (number | undefined)[],
   contentWidth: number,
-  fontSize: number = AUTOTABLE_FONT_SIZE,
 ): number[] {
   assertFixedWidthsFit(userWidths, contentWidth);
 
-  const previousSize = doc.getFontSize();
-  doc.setFontSize(fontSize);
-  const pad = paddingAllowance(doc);
+  const natural = naturalWidths(doc, parts, userWidths.length);
+  const isAuto = (_: unknown, index: number): boolean => userWidths[index] === undefined;
+  // guaranteed positive when there is an auto column: the assert rejected fixed widths that leave no room
+  const room = contentWidth - sum(userWidths.map((width) => width ?? 0));
+  const fitted = fitToWidth(natural.filter(isAuto), room);
 
-  const natural: number[] = [];
-  for (let i = 0; i < userWidths.length; i += 1) {
-    const user = userWidths[i];
-    if (user !== undefined) {
-      natural.push(user);
-      continue;
-    }
-
-    let widest = 0;
-    for (const row of rows) {
-      const cell = row[i];
-      if (cell === undefined || cell === '') continue;
-      // a cell can have multiple lines — its natural width is the longest line
-      for (const line of cell.split('\n')) {
-        widest = Math.max(widest, doc.getTextWidth(line));
-      }
-    }
-
-    natural.push(widest + pad);
-  }
-
-  doc.setFontSize(previousSize);
-
-  // scale only the columns the user didn't fix, so the total fits contentWidth exactly (both
-  // shrinking and stretching — AutoTable's default always stretches a table to full width,
-  // so this keeps the look consistent with an ungrouped table)
-  let fixedSum = 0;
-  let flexSum = 0;
-  natural.forEach((width, i) => {
-    if (userWidths[i] !== undefined) fixedSum += width;
-    else flexSum += width;
-  });
-
-  // every column fixed → nothing to scale; use them as given (they fit, per the assert above)
-  if (flexSum <= 0) return natural;
-
-  // guaranteed positive: with at least one auto column the assert rejected fixedSum >= contentWidth
-  const targetFlex = contentWidth - fixedSum;
-  const factor = targetFlex / flexSum;
-
-  return natural.map((width, i) =>
-    userWidths[i] !== undefined ? width : width * factor,
-  );
+  return userWidths.map((width) => width ?? fitted.shift() ?? 0);
 }

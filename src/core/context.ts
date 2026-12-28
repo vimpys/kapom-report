@@ -1,6 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import type { NumericStrategy } from '../numeric/numeric-strategy';
 import type { ResolvedTheme } from '../theme/theme';
+import type { TextStyle } from '../types/primitives';
 import type { Typography } from '../types/typography';
 import type { BookmarkTarget } from './bookmark';
 
@@ -18,6 +19,9 @@ export interface CursorState {
   readonly pageIndex: number;
 }
 
+/** the part of a TextStyle that decides glyph widths, besides the size */
+export type FontChoice = Pick<TextStyle, 'fontStyle' | 'fontFamily'>;
+
 /** context during measure — a block reports its height without drawing yet (doesn't touch doc state) */
 export interface MeasureContext {
   readonly pageWidth: number;
@@ -26,8 +30,10 @@ export interface MeasureContext {
   readonly contentHeight?: number;
   readonly numeric: NumericStrategy;
   readonly typography: Typography;
-  /** measure real text via jsPDF without drawing (splitTextToSize/getTextWidth) */
-  readonly measureText: (text: string, fontSize: number, maxWidth: number) => number;
+  /** height of wrapped text, without drawing it; pass `font` unless the text is drawn in the report's normal weight and family */
+  readonly measureText: (text: string, fontSize: number, maxWidth: number, font?: FontChoice) => number;
+  /** width of the text on one line */
+  readonly measureWidth: (text: string, style: TextStyle) => number;
 }
 
 /** context during render — a block draws onto the doc; the cursor is managed by the engine */

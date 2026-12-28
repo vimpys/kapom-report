@@ -17,16 +17,28 @@ export function supportedFontStyle<S extends string>(doc: jsPDF, fontName: strin
   return isRegistered ? requested : 'normal';
 }
 
+const defaultFamilies = new WeakMap<jsPDF, string>();
+
+/** the family for everything that doesn't name one — set by the engine before anything is drawn */
+export function setDefaultFontFamily(doc: jsPDF, family: string): void {
+  defaultFamilies.set(doc, family);
+}
+
+/** the report's own family, whatever font the last block left the doc in */
+export function defaultFontFamily(doc: jsPDF): string {
+  return defaultFamilies.get(doc) ?? doc.getFont().fontName;
+}
+
 /**
  * Sets the doc's fontSize/font/color from a TextStyle — a single place replacing the pattern
  * that used to be duplicated in text-block/signature-block/anchor/group band (it was once the
- * source of a color-bleed bug in demo 06); fontFamily unset = use the doc's current font,
+ * source of a color-bleed bug in demo 06); fontFamily unset = the report's default family,
  * color unset = keep the current color (a caller that always wants a black default should
  * pass `color: style.color ?? [0, 0, 0]` itself)
  */
 export function applyTextStyle(doc: jsPDF, style: TextStyle): void {
   doc.setFontSize(style.fontSize);
-  const fontName = style.fontFamily ?? doc.getFont().fontName;
+  const fontName = style.fontFamily ?? defaultFontFamily(doc);
   doc.setFont(fontName, supportedFontStyle(doc, fontName, style.fontStyle ?? 'normal'));
   if (style.color) {
     const [r, g, b] = style.color;

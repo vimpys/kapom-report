@@ -22,7 +22,7 @@ describe('KeyValueBlock — validation', () => {
 
 describe('KeyValueBlock — measureHeight', () => {
   it('สูง = จำนวนแถว × line-height (แถวละบรรทัดเดียว ไม่มี wrap)', () => {
-    const { doc } = makeStubDoc(['one-line']);
+    const { doc } = makeStubDoc(null);
     const engine = new RenderEngine(doc);
     const block = new KeyValueBlock({
       type: 'keyValue',
@@ -41,7 +41,7 @@ describe('KeyValueBlock — measureHeight', () => {
 
 describe('KeyValueBlock — render', () => {
   it('label เป็น bold โดย default, value เป็น normal', () => {
-    const { stub, doc } = makeStubDoc(['one-line']);
+    const { stub, doc } = makeStubDoc(null);
     const engine = new RenderEngine(doc);
     const block = new KeyValueBlock({ type: 'keyValue', rows: [['No:', '42']] });
 
@@ -53,7 +53,7 @@ describe('KeyValueBlock — render', () => {
 
   it('labelWidth auto = label ที่กว้างที่สุด + 3; value เริ่มถัดจากนั้น', () => {
     // stub getTextWidth = len*2 → 'Number:' = 14 (กว้างสุด), labelWidth = 17
-    const { stub, doc } = makeStubDoc(['one-line']);
+    const { stub, doc } = makeStubDoc(null);
     const engine = new RenderEngine(doc);
     const block = new KeyValueBlock({
       type: 'keyValue',
@@ -71,7 +71,7 @@ describe('KeyValueBlock — render', () => {
   });
 
   it('labelWidth ที่ตั้งเองชนะ auto', () => {
-    const { stub, doc } = makeStubDoc(['one-line']);
+    const { stub, doc } = makeStubDoc(null);
     const engine = new RenderEngine(doc);
     const block = new KeyValueBlock({
       type: 'keyValue',
@@ -86,7 +86,7 @@ describe('KeyValueBlock — render', () => {
 
   it("valueAlign: 'right' — value ชิดขอบขวาของ contentWidth", () => {
     // contentWidth 180, '42' กว้าง 4 → x = 15 + 180 - 4 = 191
-    const { stub, doc } = makeStubDoc(['one-line']);
+    const { stub, doc } = makeStubDoc(null);
     const engine = new RenderEngine(doc);
     const block = new KeyValueBlock({
       type: 'keyValue',
@@ -100,7 +100,7 @@ describe('KeyValueBlock — render', () => {
   });
 
   it('advance cursor = จำนวนแถว × line-height', () => {
-    const { doc } = makeStubDoc(['one-line']);
+    const { doc } = makeStubDoc(null);
     const engine = new RenderEngine(doc);
     const block = new KeyValueBlock({
       type: 'keyValue',
@@ -117,7 +117,7 @@ describe('KeyValueBlock — render', () => {
   });
 
   it('normalize label/value ตอนสร้าง (tab/zero-width โดนจัดการก่อนถึง jsPDF)', () => {
-    const { stub, doc } = makeStubDoc(['one-line']);
+    const { stub, doc } = makeStubDoc(null);
     const engine = new RenderEngine(doc);
     const block = new KeyValueBlock({
       type: 'keyValue',

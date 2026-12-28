@@ -142,15 +142,14 @@ describe('buildGroupTree — โครงสร้าง 2 ระดับ', () 
 });
 
 describe('flattenGroupTreeRows', () => {
-  it('รวม body ของ leaf + foot ทุกระดับตามลำดับ render (ใช้คำนวณ column widths)', () => {
+  it('แยก body ของ leaf กับ foot ทุกระดับ ตามลำดับ render (ใช้คำนวณ column widths)', () => {
     const tree = build();
-    const rows = flattenGroupTreeRows(tree);
+    const { body, foots } = flattenGroupTreeRows(tree);
 
-    // 6 data rows + 4 leaf foots + 2 region foots = 12
-    expect(rows).toHaveLength(12);
-    // ลำดับ: North>Food body(2) → foot → North>Drink body(1) → foot → foot North → ...
-    expect(rows[2]?.[0]).toBe('Total Food');
-    expect(rows[5]?.[0]).toBe('Total North');
+    expect(body).toHaveLength(6);
+    expect(foots).toHaveLength(6); // 4 leaf + 2 region
+    expect(foots[0]?.[0]).toBe('Total Food');
+    expect(foots[2]?.[0]).toBe('Total North');
   });
 });
 
