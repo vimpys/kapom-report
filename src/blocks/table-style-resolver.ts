@@ -7,8 +7,8 @@ import type { CellStyle, TextStyle } from '../types/primitives';
 
 /**
  * Resolves a table's Typography tokens + per-table style overrides + theme into the `Partial<Styles>`
- * AutoTable understands — the render-time style layer of TableBlock, split out so the block itself
- * stays focused on layout/pagination. Every method that maps a fontStyle runs it through the
+ * AutoTable understands — the render-time style layer of every table shape, kept apart so those
+ * stay focused on layout/pagination. Every method that maps a fontStyle runs it through the
  * fontStyle-variant guard, so a font missing the requested variant silently falls back to 'normal'
  * instead of jsPDF warning and dropping it. Holds the table's `style` (header/footer/zebra overrides);
  * everything else it needs (doc/theme/typography) comes from the RenderContext per call.
