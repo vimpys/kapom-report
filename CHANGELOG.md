@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-28
+
 ### Added
 
 - **Carried and brought forward totals.** `carryForward: true` on a table prints the total so far at the foot of every page it continues from, and again at the head of the next. Works for `sum` and `count` columns and running totals, in plain and grouped tables. Set your own wording with `{ carriedLabel, broughtLabel }`.
