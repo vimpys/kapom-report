@@ -70,6 +70,19 @@ interface TotalRowStyle {
 }
 
 /**
+ * The widths and alignment of the table's columns without their `cellStyle`, which is for data cells:
+ * AutoTable applies column styles to every body row, and a total drawn as one has a style of its own.
+ */
+function totalColumnStyles(
+  columnStyles: Record<string, Partial<Styles>>,
+  aligns: readonly ResolvedAlign[],
+): Record<string, Partial<Styles>> {
+  return Object.fromEntries(
+    aligns.map(({ data }, index) => [String(index), { halign: data, cellWidth: columnStyles[index]?.cellWidth ?? 'auto' }]),
+  );
+}
+
+/**
  * What every table shape (flat, grouped, nested) draws and measures with: height estimates, column
  * widths and styles, a table segment, a total row. How these are put together is the shape's own business.
  */
@@ -253,7 +266,7 @@ export class TablePainter<T> {
     runAutoTable(ctx, {
       theme: 'plain',
       body: [mergeFootLabel(foot, labelIndex)],
-      columnStyles,
+      columnStyles: totalColumnStyles(columnStyles, aligns),
       bodyStyles: this.styles.applyStyleOverride(ctx, base, style.override),
       didParseCell: alignHook(aligns),
     });

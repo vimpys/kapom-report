@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- In a grouped table, the grand total and the subtotals of outer groups no longer take on a column's `cellStyle` (font size, colours), which is meant for its data cells. They follow `typography.summary` and `typography.groupFooter`, as other totals already did.
+
 ## [0.8.0] - 2026-12-28
 
 A mistake that used to print wrongly without a word is now fixed or reported. The way you call the library hasn't changed, but a report that was already coming out wrong can start to throw.
