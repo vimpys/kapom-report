@@ -48,6 +48,13 @@ export function asDecimalish(value: unknown, context: string): Decimalish {
     );
   }
 
+  if (typeof value === 'number' && Math.abs(value) > Number.MAX_SAFE_INTEGER) {
+    throw new KapomError(
+      `${context}: ${value} is too large for a JavaScript number to hold exactly, so its last digits are already ` +
+        `wrong. Pass it as a string instead ('12345678901234567.89') — most database drivers can return DECIMAL and BIGINT that way.`,
+    );
+  }
+
   return value;
 }
 

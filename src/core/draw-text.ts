@@ -1,5 +1,5 @@
 import type { jsPDF, TextOptionsLight } from 'jspdf';
-import { assertThaiRenderable } from './font-guard';
+import { assertRenderable } from './font-guard';
 import { normalizeText } from './text-normalizer';
 import type { TextNormalizeOptions } from './text-normalizer';
 import type { TextStyle } from '../types/primitives';
@@ -50,7 +50,7 @@ export function applyTextStyle(doc: jsPDF, style: TextStyle): void {
  * The only place allowed to call doc.text() directly (a facade pattern, per decision) —
  * every block must draw text through this instead, so normalizeText is always guaranteed
  * regardless of whether the caller remembered to normalize beforehand (defense-in-depth at
- * the boundary) + fails fast if Thai text is about to be drawn with a built-in font that has no Thai glyphs
+ * the boundary) + fails fast if the text has characters a built-in font can't draw
  */
 export function drawText(
   doc: jsPDF,
@@ -64,7 +64,7 @@ export function drawText(
     ? text.map((line) => normalizeText(line, options))
     : normalizeText(text, options);
   for (const line of Array.isArray(normalized) ? normalized : [normalized]) {
-    assertThaiRenderable(doc, line);
+    assertRenderable(doc.getFont().fontName, line);
   }
 
   // keep the 3-arg call shape when no text options are given (nearly every caller) so nothing changes for them

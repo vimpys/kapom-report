@@ -3,6 +3,8 @@ import { createBlock } from '../blocks/create-block';
 import { assertConfinedChildAllowed } from '../blocks/row-block';
 import type { BookmarkInput } from '../core/bookmark';
 import { KapomError } from '../core/errors';
+import { warnUnknownOptions } from '../core/option-check';
+import type { KnownOptions, OptionHints } from '../core/option-check';
 import type { NumericStrategy } from '../numeric/numeric-strategy';
 import type { PageMargins } from '../core/context';
 import type { DocumentMetadata } from '../core/document-metadata';
@@ -14,6 +16,7 @@ import type { RenderEngineOptions } from '../core/engine';
 import type { FontConfig } from '../font/font-config';
 import type { DeepPartial, HAlign } from '../types/primitives';
 import type { Typography } from '../types/typography';
+import { checkTypographyOptions } from '../types/check-options';
 import { inferColumns } from './infer-columns';
 import type { DataColumnShorthand, ReportColumn, TableColumn } from '../types/column';
 import type { GroupResolver, ReportNode, ReportNodeInput, SpacerNode, TableNode, TableStyleOptions, TextNode } from '../types/node';
@@ -134,6 +137,56 @@ export interface KapomBlocksConfig<T = unknown> extends KapomReportBaseOptions {
 /** the config createKapomReport accepts — either single-table (data, usually with columns) or a blocks tree directly */
 export type KapomReportInput<T> = KapomReportConfig<T> | KapomBlocksConfig<T>;
 
+const REPORT_OPTIONS: KnownOptions<KapomReportBaseOptions> = {
+  typography: true,
+  theme: true,
+  font: true,
+  margins: true,
+  numeric: true,
+  pageHeader: true,
+  pageFooter: true,
+  watermark: true,
+  pageNumber: true,
+  bookmarks: true,
+  document: true,
+  metadata: true,
+};
+
+const BLOCKS_REPORT_OPTIONS: KnownOptions<KapomBlocksConfig> = { ...REPORT_OPTIONS, blocks: true };
+
+export const TABLE_INPUT_OPTIONS: KnownOptions<KapomTableInput<never>> = {
+  columns: true,
+  data: true,
+  group: true,
+  style: true,
+  summaryLabel: true,
+  noDataText: true,
+  blankNumbers: true,
+  carryForward: true,
+  nested: true,
+  nestedLayout: true,
+  nestedIndentColumn: true,
+};
+
+const TABLE_REPORT_OPTIONS: KnownOptions<KapomReportConfig<never>> = { ...REPORT_OPTIONS, ...TABLE_INPUT_OPTIONS, title: true };
+
+const hintsFor = (names: readonly string[], advice: (name: string) => string): OptionHints =>
+  Object.fromEntries(names.map((name) => [name, advice(name)]));
+
+const REPORT_HINTS: OptionHints = {
+  ...hintsFor(['compress', 'orientation', 'format', 'unit', 'encryption'], (name) => `put it in \`document\`: { document: { ${name}: … } }`),
+  ...hintsFor(['author', 'subject', 'keywords', 'creator'], (name) => `put it in \`metadata\`: { metadata: { ${name}: … } }`),
+  fontFamily: 'use `font.defaultFamily`, or `typography` for one kind of text',
+};
+
+const BLOCKS_REPORT_HINTS: OptionHints = {
+  ...REPORT_HINTS,
+  ...hintsFor(
+    ['title', ...Object.keys(TABLE_INPUT_OPTIONS)],
+    () => 'a report made of `blocks` takes it on a table or text block instead',
+  ),
+};
+
 export interface ResolvedReportConfig<T> {
   /** may contain text shorthand — createBlock() normalizes it at dispatch time */
   blocks: readonly ReportNodeInput<T>[];
@@ -246,10 +299,15 @@ export function resolveReportConfig<T>(config: KapomReportInput<T>): ResolvedRep
   const engineOptions = resolveEngineOptions(config);
   const documentOptions = config.document;
 
+  checkTypographyOptions(config.typography);
+
   if (isBlocksConfig(config)) {
+    warnUnknownOptions('a report made of `blocks`', config, BLOCKS_REPORT_OPTIONS, BLOCKS_REPORT_HINTS);
+
     return { blocks: config.blocks, engineOptions, documentOptions, metadata: { ...config.metadata } };
   }
 
+  warnUnknownOptions('the report', config, TABLE_REPORT_OPTIONS, REPORT_HINTS);
   const tableNode = resolveTableNode(config);
   const blocks: ReportNode<T>[] =
     config.title !== undefined ? [...reportTitleBlocks(config.title), tableNode] : [tableNode];

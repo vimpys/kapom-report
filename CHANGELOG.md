@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+A mistake that used to print wrongly without a word is now fixed or reported. The way you call the library hasn't changed, but a report that was already coming out wrong can start to throw.
+
+### Changed
+
+- **Totals are exact at any length, with nothing to install.** `9007199254740993.11` + `0.01` used to total `…994.00`. Pass long amounts as strings; a number too large for JavaScript to hold exactly now throws, because its last digits are already lost. `bignumberNumeric` still works but is no longer needed.
+- **Text a built-in font can't draw throws `KapomFontError`**, naming the character. Chinese, Russian, Greek, emoji and symbols such as `→` used to print as other letters. Register a font that has them. Thai already did this.
+- **A table too wide for its numbers throws `KapomLayoutError`** with ways to make room, instead of cutting `1,234,567.89` into two lines or running off the page. When space is short, text columns now give way first, so fewer tables get there.
+- Unknown or misplaced options log a warning, once each, with a suggestion: `compress` outside `document`, `fontFamily` in a `cellStyle`, a misspelt `sumaryLabel`.
+- A one-page report with a font takes about half the time to build.
+
+### Fixed
+
+- Carried totals count towards the column widths of a grouped table, so a running total is no longer cut in two.
+- A number such as `0.1 + 0.2` in a column without a `numberFormat` prints `0.3`, not `0.30000000000000004`.
+- Number formats that use a typographic minus, such as Swedish, print `-` instead of a wrong character.
+- A table whose text uses a different font from the report's own is checked against the font it is drawn in.
+
 ## [0.7.1] - 2026-12-28
 
 ### Fixed

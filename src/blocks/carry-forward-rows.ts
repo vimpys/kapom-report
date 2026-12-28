@@ -101,6 +101,7 @@ export function withCarryForward(
     } else if ((row === carried || row === brought) && column.index !== labelIndex) {
       const amount = totals.after(rowsPrinted)[column.index] ?? '';
       const tolerance = 1 / doc.internal.scaleFactor; // the same one AutoTable wraps with
+      cell.raw = amount;
       cell.text = splitTextLines(doc, amount, cell.styles.fontSize, cell.width - cell.padding('horizontal') + tolerance);
     }
 

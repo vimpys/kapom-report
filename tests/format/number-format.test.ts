@@ -61,7 +61,7 @@ describe('getNumberFormatter — cache', () => {
 
 describe('formatNumber — เก็บกวาด float noise ก่อนแสดงผล', () => {
   it('3 × 1.115 ต้องแสดง 3.35 ตามที่คำนวณด้วยมือ (float ได้ 3.3449999999999998 → เดิมพิมพ์ 3.34)', () => {
-    const amount = nativeNumeric.multiply(3, '1.115');
+    const amount = 3 * 1.115; // compute ของ user เองยังเป็น float ธรรมดา
 
     expect(amount).toBe(3.3449999999999998); // ยืนยันว่า input เพี้ยนจริงตามที่ตั้งใจทดสอบ
     expect(formatNumber(amount, nativeNumeric, { locale: 'en-US', fractionDigits: 2 })).toBe('3.35');

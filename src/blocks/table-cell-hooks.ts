@@ -1,7 +1,6 @@
 import type { UserOptions } from 'jspdf-autotable';
 import type { RenderContext } from '../core/context';
-import { defaultFontFamily } from '../core/draw-text';
-import { containsThai, isBuiltinStandardFont, thaiGlyphError } from '../core/font-guard';
+import { assertRenderable } from '../core/font-guard';
 import { normalizeText } from '../core/text-normalizer';
 import { resolveRowStyle } from '../style/resolve-cell-style';
 import { cellStyleToAutoTableStyles } from '../table/autotable-styles';
@@ -67,13 +66,9 @@ export function perPageRowNumberHook<T>(
     const n = (col.startAt ?? 1) + count - 1;
     const text = normalizeText(col.formatter ? col.formatter(n) : String(n));
 
-    // AutoTable draws this cell's text itself, bypassing the drawText facade guard entirely —
-    // re-check here the same way assertThaiCellsRenderable does, since a user's formatter could return anything
-    const fontName = defaultFontFamily(ctx.doc);
-    if (isBuiltinStandardFont(fontName) && containsThai(text)) {
-      throw thaiGlyphError(fontName, text);
-    }
-
+    // AutoTable draws this cell's text itself and runAutoTable checked the placeholder, not this —
+    // a user's formatter could return anything
+    assertRenderable(data.cell.styles.font, text);
     data.cell.text = [text];
   };
 }

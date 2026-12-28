@@ -21,6 +21,8 @@ interface CarriedColumn {
   readonly longest: string;
 }
 
+const longer = (a: string, b: string): string => (b.length > a.length ? b : a);
+
 const NOTHING_CARRIED: CarriedColumn = { after: () => '', longest: '' };
 
 /** a total so far only makes sense for amounts that add up — an average or a maximum "so far" doesn't */
@@ -45,7 +47,7 @@ function carriedSum<T>(
 
   return {
     after: (rowCount) => print(totals[rowCount] ?? total),
-    longest: [highest ?? '', lowest ?? ''].reduce((a, b) => (b.length > a.length ? b : a)),
+    longest: longer(highest ?? '', lowest ?? ''),
   };
 }
 
@@ -58,7 +60,9 @@ export function resolveCarriedTotals<T>(
 ): CarriedTotals {
   const carried = columns.map((col, index): CarriedColumn => {
     if (col.type === 'runningTotal') {
-      return { after: (rowCount) => body[rowCount - 1]?.[index] ?? '', longest: body.at(-1)?.[index] ?? '' };
+      const totals = body.map((row) => row[index] ?? '');
+
+      return { after: (rowCount) => totals[rowCount - 1] ?? '', longest: totals.reduce(longer, '') };
     }
 
     if (!isCarriedAggregate(col)) return NOTHING_CARRIED;

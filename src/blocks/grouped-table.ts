@@ -77,10 +77,10 @@ export class GroupedTable<T> implements MeasurableBlock {
     );
 
     // fix a single set of column widths from every group's content at every level — keeps the column lines aligned across segments
-    const carried = this.node.carryForward
-      ? [resolveCarriedTotals(columns, this.node.data, [], ctx.numeric).longest]
-      : [];
     const { body, foots } = flattenGroupTreeRows(tree);
+    const carried = this.node.carryForward
+      ? [resolveCarriedTotals(columns, this.node.data, body, ctx.numeric).longest]
+      : [];
     const widths = this.painter.resolveColumnWidths(ctx, columns, { head, body, subtotals: [...foots, ...carried], foot: grandFoot });
     const columnStyles = this.painter.buildFixedColumnStyles(aligns, columns, widths);
 

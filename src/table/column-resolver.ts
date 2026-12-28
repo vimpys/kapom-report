@@ -3,6 +3,7 @@ import { normalizeText } from '../core/text-normalizer';
 import { formatDate } from '../format/date-format';
 import { formatNumber, fractionDigitsOf, roundDecimal } from '../format/number-format';
 import { asDecimalish, computeAggregate, isFiniteDecimalish } from './aggregate';
+import { withoutFloatNoise } from '../numeric/exact-decimal';
 import type { Decimalish, NumericStrategy } from '../numeric/numeric-strategy';
 import type { ComputedColumn, DataColumn, ReportColumn, RunningTotalColumn, ResolvedAlign, TableColumn } from '../types/column';
 import { DEFAULT_ROW_NUMBER_MODE, flattenColumns, isAggregatableColumn, isColumnVisible, resolveColumnAlign } from '../types/column';
@@ -87,6 +88,8 @@ export function stringifyCell(value: unknown, context: string): string {
 
     return formatDate(value);
   }
+
+  if (typeof value === 'number') return String(withoutFloatNoise(value));
 
   // one deliberate default stringification, with the single useless result caught on the next line.
   // no-base-to-string warns about exactly the case being guarded here, and it cannot be satisfied by
@@ -292,7 +295,7 @@ const DERIVED_FRACTION_DIGITS = 2;
 
 /** decimal places visible in a value printed as is — float noise (0.1 + 0.2 = 0.30000000000000004) doesn't count */
 function visibleFractionDigits(value: Decimalish): number {
-  const text = typeof value === 'number' ? String(Number(value.toPrecision(15))) : value.trim();
+  const text = typeof value === 'number' ? String(withoutFloatNoise(value)) : value.trim();
   const [, fraction = '', exponent = '0'] = /^[^.e]*\.?(\d*)(?:e([+-]?\d+))?$/i.exec(text) ?? [];
 
   return Math.min(Math.max(0, fraction.length - Number(exponent)), MAX_INFERRED_FRACTION_DIGITS);

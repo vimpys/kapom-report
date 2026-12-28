@@ -10,9 +10,17 @@ function isValidBase64(value: string): boolean {
   return value.length > 0 && value.length % 4 === 0 && BASE64_PATTERN.test(value);
 }
 
+/** the fast encoders a runtime may have: Buffer on Node, Uint8Array's own method in newer browsers */
+interface NativeBase64 {
+  Buffer?: { from(data: ArrayBufferLike, offset: number, length: number): { toString(encoding: 'base64'): string } };
+}
 
-/** btoa/atob are globals in both the browser and Node >=18 — avoiding Buffer lets the lib run on both */
-function uint8ArrayToBase64(bytes: Uint8Array): string {
+/** reached through globalThis, so a bundler doesn't add a Buffer polyfill to a browser build */
+function uint8ArrayToBase64(bytes: Uint8Array & { toBase64?: () => string }): string {
+  const { Buffer } = globalThis as NativeBase64;
+  if (Buffer) return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
+  if (bytes.toBase64) return bytes.toBase64();
+
   let binary = '';
   const CHUNK_SIZE = 0x8000; // avoids a call stack overflow with large font files
   for (let offset = 0; offset < bytes.length; offset += CHUNK_SIZE) {

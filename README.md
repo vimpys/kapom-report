@@ -13,7 +13,7 @@ It solves the usual pain points of hand-rolled jsPDF reports: manual x/y cursor 
 
 **Where it runs — the same API everywhere.** kapom-report is framework-agnostic: use it from a **Node.js backend / API / serverless** function to stream a PDF in an HTTP response, or from **any frontend framework** — **Vue**, React, Angular, Svelte, or plain HTML — via a bundler. It's not tied to any one framework; the core builds the PDF, and you decide what to do with the bytes.
 
-**[API reference →](https://vimpys.github.io/kapom-report/)**
+**[API reference →](https://vimpys.github.io/kapom-report/)** · **[What changed in each version →](https://github.com/vimpys/kapom-report/blob/main/CHANGELOG.md)**
 
 ## Install
 
@@ -177,13 +177,7 @@ createKapomReport({ columns, data, carryForward: { carriedLabel: 'ยอดย�
 
 It covers `sum` and `count` columns and running totals, and needs at least one `sum` or `count` column. In a grouped table it is the total of the group being split. It can't be combined with `nested` yet.
 
-Arithmetic uses plain JavaScript numbers by default. For amounts too long for those, such as large `DECIMAL` columns, install [bignumber.js](https://www.npmjs.com/package/bignumber.js) and pass values as strings:
-
-```ts
-import { bignumberNumeric } from 'kapom-report/numeric-bignumber';
-
-createKapomReport({ columns, data, numeric: bignumberNumeric });
-```
+Totals are exact however long the amounts are, as long as those come in as strings (`'9007199254740993.11'`, the way most database drivers return `DECIMAL`). A number too large for JavaScript to hold exactly throws. To do the arithmetic your own way, pass a `numeric` strategy.
 
 ### Dates
 
@@ -212,7 +206,7 @@ Images are compressed too, but a very large one still takes time to process, so 
 
 ## Upgrading from 0.2
 
-The main API is the same: the 14 examples that shipped with 0.2.0 compile and run on 0.7 without edits, with the same page counts. What can differ is the output of some reports:
+The main API is the same: the 14 examples that shipped with 0.2.0 compile and run on 0.8 without edits, with the same page counts. What can differ is the output of some reports:
 
 **Looks different**
 
@@ -227,6 +221,9 @@ The main API is the same: the 14 examples that shipped with 0.2.0 compile and ru
 
 - A `fontFamily` that isn't registered (it silently became Times).
 - An invalid `Date`, or a cell holding an array of plain objects.
+- Characters the built-in fonts don't have, such as Chinese, Russian or `→`. Register a font that covers them.
+- A table with too many columns to keep its numbers in one piece.
+- A number beyond `Number.MAX_SAFE_INTEGER`. Pass it as a string.
 
 **Only if you import from `kapom-report/advanced`**
 

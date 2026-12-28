@@ -1,5 +1,6 @@
 import type { MeasurableBlock } from '../core/context';
 import { KapomError } from '../core/errors';
+import { checkNodeOptions } from '../types/check-options';
 import type { ReportNode, ReportNodeInput } from '../types/node';
 import { resolveNodeInput } from '../types/node';
 
@@ -80,6 +81,8 @@ export function createBlock<T>(input: ReportNodeInput<T>): MeasurableBlock {
         `from 'kapom-report/advanced' before rendering it. Available: ${[...blocks.keys()].join(', ')}`,
     );
   }
+
+  checkNodeOptions(node as ReportNode<unknown>);
 
   return factory(node as ReportNode<unknown>);
 }

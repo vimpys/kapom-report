@@ -1,8 +1,9 @@
 import type { PageBandRenderer } from '../core/page-band';
 import type { ReportNodeInput } from '../types/node';
+import { warnUnknownOptions } from '../core/option-check';
 import { createKapomReport } from './create-kapom-report';
 import type { KapomReport } from './create-kapom-report';
-import { reportTitleBlocks, resolveTableNode } from './resolve-report-config';
+import { reportTitleBlocks, resolveTableNode, TABLE_INPUT_OPTIONS } from './resolve-report-config';
 import type {
   KapomBlocksConfig,
   KapomPageBandInput,
@@ -128,6 +129,7 @@ export class KapomReportBuilder<T = unknown> {
    * types still needs `.content(TableNode)` + a cast, since one generic can't cover several types.
    */
   table(config: KapomTableInput<T>): this {
+    warnUnknownOptions('.table()', config, TABLE_INPUT_OPTIONS);
     this.bodyBlocks.push(resolveTableNode(config));
 
     return this;

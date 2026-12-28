@@ -1,3 +1,4 @@
+import { EXACT_DOUBLE_DIGITS } from '../numeric/exact-decimal';
 import type { Decimalish, NumericStrategy } from '../numeric/numeric-strategy';
 import type { NumberFormat } from '../types/primitives';
 
@@ -101,9 +102,6 @@ export function roundDecimal(value: Decimalish, fractionDigits: number, numeric:
   return fractionDigits === 0 ? `${minus}${digits}` : `${minus}${digits.slice(0, point)}.${digits.slice(point)}`;
 }
 
-/** a decimal of up to this many digits survives the trip through a double unchanged */
-const EXACT_DOUBLE_DIGITS = 15;
-
 /** Intl takes a decimal string as is (ES2023) — only needed where a double would lose digits */
 function toIntlInput(decimal: string): number {
   return decimal.length <= EXACT_DOUBLE_DIGITS ? Number(decimal) : (decimal as unknown as number);
@@ -128,5 +126,8 @@ export function formatNumber(
   const asNumber = numeric.toNumber(value);
   if (!Number.isFinite(asNumber)) return formatter.format(asNumber);
 
-  return formatter.format(toIntlInput(roundDecimal(value, resolved.maximumFractionDigits, numeric)));
+  const text = formatter.format(toIntlInput(roundDecimal(value, resolved.maximumFractionDigits, numeric)));
+
+  // Swedish, Norwegian and a few others use a typographic minus, which jsPDF's built-in fonts can't draw
+  return text.replace('\u2212', '-');
 }

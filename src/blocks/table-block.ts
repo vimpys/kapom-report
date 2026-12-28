@@ -2,6 +2,7 @@ import type { MeasurableBlock, MeasureContext, RenderContext } from '../core/con
 import { KapomError } from '../core/errors';
 import { isCarriedAggregate } from '../table/carry-forward';
 import { assertNoBlankNumbers, visibleColumns } from '../table/column-resolver';
+import { checkTableOptions } from '../types/check-options';
 import type { TableNode } from '../types/node';
 import { EmptyTable, FlatTable } from './flat-table';
 import { GroupedTable } from './grouped-table';
@@ -47,6 +48,7 @@ export class TableBlock<T> implements MeasurableBlock {
     }
 
     assertTableNodeValid(node);
+    checkTableOptions(node);
     this.shape = TableBlock.shapeOf(node, depth);
   }
 
