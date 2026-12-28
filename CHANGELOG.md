@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-28
+
 ### Fixed
 
 - **Detail tables in the default `stacked` layout lost content without an error.** Their total row, "No data" message and per-column styles are now printed. A detail with groups, details of its own, carried totals or a multi-row header can't be stacked, so its table is drawn in the `below` layout instead.
