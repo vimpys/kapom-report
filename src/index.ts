@@ -70,6 +70,7 @@ export type {
   ZebraOption,
   TableStyleOptions,
   TableNode,
+  CarryForwardLabels,
   RawNode,
   RawDrawCursor,
   StackNode,

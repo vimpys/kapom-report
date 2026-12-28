@@ -2,18 +2,15 @@ import type { MeasurableBlock, MeasureContext, RenderContext } from '../core/con
 import { KapomLayoutError } from '../core/errors';
 import type { ImageNode } from '../types/node';
 
-/** width exceeding contentWidth → scales down proportionally (keeps aspect ratio) instead of forcing the user to compute it themselves */
+/** wider than the content area or taller than a page → scales down to fit, keeping its proportions */
 function resolveImageSize(
   node: ImageNode,
   contentWidth: number,
+  contentHeight = Infinity,
 ): { width: number; height: number } {
-  if (node.width <= contentWidth) {
-    return { width: node.width, height: node.height };
-  }
+  const scale = Math.min(1, contentWidth / node.width, contentHeight / node.height);
 
-  const scale = contentWidth / node.width;
-
-  return { width: contentWidth, height: node.height * scale };
+  return { width: node.width * scale, height: node.height * scale };
 }
 
 export class ImageBlock implements MeasurableBlock {
@@ -28,12 +25,12 @@ export class ImageBlock implements MeasurableBlock {
   }
 
   measureHeight(ctx: MeasureContext): number {
-    return resolveImageSize(this.node, ctx.contentWidth).height;
+    return resolveImageSize(this.node, ctx.contentWidth, ctx.contentHeight).height;
   }
 
   render(ctx: RenderContext): void {
     const { doc, cursor, contentWidth } = ctx;
-    const { width, height } = resolveImageSize(this.node, contentWidth);
+    const { width, height } = resolveImageSize(this.node, contentWidth, ctx.contentBottom - ctx.contentTop);
 
     doc.addImage(this.node.data, this.node.format, cursor.x, cursor.y, width, height);
 

@@ -123,6 +123,14 @@ export interface TableStyleOptions<T> {
   footer?: Partial<CellStyle>;
 }
 
+/** the row labels of `TableNode.carryForward` */
+export interface CarryForwardLabels {
+  /** foot of a page the table continues from — default DEFAULT_CARRIED_LABEL ('Carried forward') */
+  carriedLabel?: string;
+  /** head of the page it continues on — default DEFAULT_BROUGHT_LABEL ('Brought forward') */
+  broughtLabel?: string;
+}
+
 export interface TableNode<T> {
   type: 'table';
   /** top-level columns — leaf columns and/or `ColumnGroup`s; the `type: 'data'` shorthand may be omitted anywhere (a group renders a spanning super-header) */
@@ -167,6 +175,13 @@ export interface TableNode<T> {
    * row. Text that isn't a number ('N/A', '') always throws.
    */
   blankNumbers?: 'allow' | 'error';
+  /**
+   * when a page break splits the table, print the total so far at the foot of the page and again at
+   * the head of the next — `true` for the default labels, or an object to set them; default off.
+   * Covers columns with a `sum` or `count` aggregate (at least one is required) and running totals.
+   * In a grouped table it is the split group's own total. Not available together with `nested`.
+   */
+  carryForward?: boolean | CarryForwardLabels;
   style?: TableStyleOptions<T>;
 }
 

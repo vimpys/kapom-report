@@ -1,5 +1,6 @@
 import type { MeasurableBlock, MeasureContext, RenderContext } from '../core/context';
 import { deriveMeasureContext, measureBlocksHeight } from '../core/measure-context';
+import { StackBlock } from './stack-block';
 
 /**
  * Pins its children to the bottom of the current page. At render it measures the children, fills
@@ -22,6 +23,13 @@ export class BottomAnchorBlock implements MeasurableBlock {
   render(ctx: RenderContext): void {
     const measureCtx = deriveMeasureContext(ctx);
     const childrenHeight = measureBlocksHeight(this.children, measureCtx);
+
+    // taller than a page: there is no bottom to pin it to, so it flows like ordinary content
+    if (childrenHeight > ctx.contentBottom - ctx.contentTop) {
+      new StackBlock(this.children).render(ctx);
+
+      return;
+    }
 
     // Break once, as a group, if the children don't fit in the space left on this page — so they get
     // pinned to the bottom of a fresh page rather than stranded mid-page. (Redundant with the engine's

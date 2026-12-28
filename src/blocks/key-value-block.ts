@@ -1,6 +1,7 @@
 import type { MeasurableBlock, MeasureContext, RenderContext } from '../core/context';
 import { applyTextStyle, drawText } from '../core/draw-text';
 import { KapomError, KapomLayoutError } from '../core/errors';
+import { drawFlowingLines, linesStartHeight } from '../core/flow-lines';
 import { lineHeightOf } from '../core/text-metrics';
 import { normalizeText } from '../core/text-normalizer';
 import type { KeyValueNode } from '../types/node';
@@ -39,12 +40,20 @@ export class KeyValueBlock implements MeasurableBlock {
     this.valueStyle = { ...DEFAULT_TEXT_STYLE, ...node.valueStyle };
   }
 
-  measureHeight(ctx: MeasureContext): number {
+  private measureRow(ctx: MeasureContext): number {
     // measureText with an unbounded width = one line's height at that fontSize (no wrapping here)
     const labelLine = ctx.measureText('X', this.labelStyle.fontSize, Number.MAX_SAFE_INTEGER);
     const valueLine = ctx.measureText('X', this.valueStyle.fontSize, Number.MAX_SAFE_INTEGER);
 
-    return this.rows.length * Math.max(labelLine, valueLine);
+    return Math.max(labelLine, valueLine);
+  }
+
+  measureHeight(ctx: MeasureContext): number {
+    return this.rows.length * this.measureRow(ctx);
+  }
+
+  minStartHeight(ctx: MeasureContext): number {
+    return linesStartHeight(ctx, this.measureHeight(ctx), this.measureRow(ctx));
   }
 
   render(ctx: RenderContext): void {
@@ -57,7 +66,7 @@ export class KeyValueBlock implements MeasurableBlock {
     );
     const labelWidth = this.node.labelWidth ?? this.autoLabelWidth(ctx);
 
-    this.rows.forEach(([label, value], i) => {
+    drawFlowingLines(ctx, this.rows, pitch, (rows) => rows.forEach(([label, value], i) => {
       // cursor.y is the box's top edge; jsPDF wants the baseline — shift down one pitch (like TextBlock)
       const baseline = cursor.y + (i + 1) * pitch;
 
@@ -73,9 +82,7 @@ export class KeyValueBlock implements MeasurableBlock {
             ? cursor.x + labelWidth + Math.max(0, free / 2)
             : cursor.x + labelWidth;
       drawText(doc, value, valueX, baseline);
-    });
-
-    ctx.advanceY(this.rows.length * pitch);
+    }));
   }
 
   /** widest label at the label style's font + a small gap — measured against the real font metrics */

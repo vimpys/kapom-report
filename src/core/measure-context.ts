@@ -44,6 +44,7 @@ export function deriveMeasureContext(ctx: RenderContext): MeasureContext {
   return {
     pageWidth: ctx.doc.internal.pageSize.getWidth(),
     contentWidth: ctx.contentWidth,
+    contentHeight: ctx.contentBottom - ctx.contentTop,
     numeric: ctx.numeric,
     typography: ctx.typography,
     measureText: (text, fontSize, maxWidth) =>

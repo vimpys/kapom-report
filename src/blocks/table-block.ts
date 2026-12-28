@@ -15,6 +15,7 @@ import {
   fitRowToGrid,
   mergeFootLabel,
 } from '../table/autotable-styles';
+import { isCarriedAggregate, resolveCarriedTotals } from '../table/carry-forward';
 import type { ResolvedTableContent } from '../table/column-resolver';
 import {
   assertNoBlankNumbers,
@@ -40,6 +41,7 @@ import { columnDepth, DEFAULT_ROW_NUMBER_MODE, flattenColumns, isAggregatableCol
 import type { GroupResolver, TableNode, TableStyleOptions } from '../types/node';
 import { DEFAULT_NESTED_LAYOUT } from '../types/node';
 import type { CellStyle, RGB, TextStyle } from '../types/primitives';
+import { withCarryForward } from './carry-forward-rows';
 import { TableStyleResolver } from './table-style-resolver';
 
 /** row height ≈ line-height + AutoTable's top/bottom cellPadding — an approximate ratio */
@@ -166,10 +168,27 @@ export class TableBlock<T> implements MeasurableBlock {
       );
     }
 
+    if (node.carryForward) this.assertCarryForwardSupported();
+
     if (node.blankNumbers === 'error') assertNoBlankNumbers(node.columns, node.data);
 
     this.depth = depth;
     this.styles = new TableStyleResolver(node.style);
+  }
+
+  private assertCarryForwardSupported(): void {
+    if (this.node.nested) {
+      throw new KapomError('carryForward is not supported together with nested (master-detail) yet');
+    }
+
+    if (!visibleColumns(this.node.columns).some(isCarriedAggregate)) {
+      throw new KapomError("carryForward needs a column to add up — set aggregate: 'sum' (or 'count') on at least one visible column");
+    }
+  }
+
+  /** extra room to start a table that carries totals: AutoTable wants space for both carry rows up front */
+  private get carryRows(): number {
+    return this.node.carryForward ? 2 : 0;
   }
 
   /**
@@ -286,7 +305,7 @@ export class TableBlock<T> implements MeasurableBlock {
   private measureFlatStart(ctx: MeasureContext): number {
     const { rowHeight, footRows, headRows } = this.measureBasis(ctx);
 
-    return (headRows + MIN_START_ROWS + footRows) * rowHeight;
+    return (headRows + MIN_START_ROWS + footRows + this.carryRows) * rowHeight;
   }
 
   /**
@@ -318,7 +337,7 @@ export class TableBlock<T> implements MeasurableBlock {
 
     const bodyRows = Math.min(resolver.keepTogether?.minRowsWithHeader ?? 1, rows.length);
 
-    return bands * bandHeight + (headRows + bodyRows) * rowHeight;
+    return bands * bandHeight + (headRows + bodyRows + this.carryRows) * rowHeight;
   }
 
   /**
@@ -730,7 +749,10 @@ export class TableBlock<T> implements MeasurableBlock {
     );
 
     // fix a single set of column widths from every group's content at every level — keeps the column lines aligned across segments
-    const widths = this.resolveColumnWidths(ctx, columns, head, flattenGroupTreeRows(tree), grandFoot);
+    const carried = this.node.carryForward
+      ? [resolveCarriedTotals(columns, this.node.data, [], ctx.numeric).longest]
+      : [];
+    const widths = this.resolveColumnWidths(ctx, columns, head, [...flattenGroupTreeRows(tree), ...carried], grandFoot);
     const columnStyles = this.buildFixedColumnStyles(aligns, columns, widths);
 
     const { bandHeight, rowEstimate } = this.estimateRowMetrics(ctx);
@@ -827,7 +849,7 @@ export class TableBlock<T> implements MeasurableBlock {
   ): void {
     const { head, body, foot, labelIndex, columnStyles, aligns, columns, rows, footToken, perPage } = params;
     const willDrawCell = this.perPageRowNumberHook(ctx, columns, perPage);
-    this.runAutoTable(ctx, {
+    const options = {
       head,
       body,
       ...(foot ? { foot: [mergeFootLabel(foot, labelIndex)] } : {}),
@@ -837,7 +859,30 @@ export class TableBlock<T> implements MeasurableBlock {
       footStyles: this.styles.resolveFootStyles(ctx, footToken),
       didParseCell: this.cellHook(aligns, columns, rows, this.styles.effectiveStyle(ctx)),
       ...(willDrawCell ? { willDrawCell } : {}),
-    });
+    };
+
+    if (!this.node.carryForward || !options.foot) {
+      this.runAutoTable(ctx, options);
+
+      return;
+    }
+
+    const carry = withCarryForward(
+      { ...options, foot: options.foot },
+      {
+        doc: ctx.doc,
+        labels: this.node.carryForward === true ? {} : this.node.carryForward,
+        totals: resolveCarriedTotals(columns, rows, body, ctx.numeric),
+        aligns,
+        labelIndex,
+        styles: {
+          ...this.styles.resolveTokenStyles(ctx, ctx.typography.groupFooter),
+          fillColor: [...ctx.theme.bandFill],
+          textColor: [...ctx.theme.onBand],
+        },
+      },
+    );
+    this.runAutoTable(ctx, { ...options, ...carry });
   }
 
   /**
@@ -900,7 +945,7 @@ export class TableBlock<T> implements MeasurableBlock {
 
     const bodyRows = node.body?.length ?? 0;
 
-    return bandHeight + rowEstimate + Math.min(node.minRowsWithHeader, bodyRows) * rowEstimate;
+    return bandHeight + (1 + Math.min(node.minRowsWithHeader, bodyRows) + this.carryRows) * rowEstimate;
   }
 
   /**

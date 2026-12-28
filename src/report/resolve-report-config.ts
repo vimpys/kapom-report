@@ -104,6 +104,8 @@ export interface KapomReportConfig<T> extends KapomReportBaseOptions {
   noDataText?: string;
   /** a missing number (null/undefined): `'allow'` (default) leaves the cell empty and out of totals, `'error'` throws (see TableNode.blankNumbers) */
   blankNumbers?: NonNullable<TableNode<T>['blankNumbers']>;
+  /** print the total so far where a page break splits the table — `true`, or `{ carriedLabel, broughtLabel }` (see TableNode.carryForward) */
+  carryForward?: NonNullable<TableNode<T>['carryForward']>;
   /** master-detail: a sub-table per row (see TableNode.nested) — mutually exclusive with `group` (throws if both set) */
   nested?: NonNullable<TableNode<T>['nested']>;
   /** how a nested child lays out — 'stacked' (default) or 'below' (see TableNode.nestedLayout) */
@@ -199,6 +201,7 @@ export function resolveTableNode<T>(config: KapomTableInput<T>): TableNode<T> {
     ...(config.summaryLabel !== undefined ? { summaryLabel: config.summaryLabel } : {}),
     ...(config.noDataText !== undefined ? { noDataText: config.noDataText } : {}),
     ...(config.blankNumbers !== undefined ? { blankNumbers: config.blankNumbers } : {}),
+    ...(config.carryForward !== undefined ? { carryForward: config.carryForward } : {}),
   };
 }
 

@@ -308,7 +308,9 @@ export class RenderEngine {
     if (isBlockBand(band)) {
       // render the block tree into the band's reserved rect via a confined context (cursor pinned
       // to the band's top-left, ensureSpace a no-op) — the doc is already on the right page (setPage)
-      const ctx = buildConfinedContext(baseCtx, this.margins.left, width, top, 'page band');
+      // a band is as tall as it measured, whatever the content area is — only the page bounds it
+      const pageCtx: RenderContext = { ...baseCtx, contentTop: 0, contentBottom: this.pageHeight };
+      const ctx = buildConfinedContext(pageCtx, this.margins.left, width, top, 'page band');
       for (const block of band.blocks) {
         block.render(ctx);
       }

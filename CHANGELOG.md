@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Carried and brought forward totals.** `carryForward: true` on a table prints the total so far at the foot of every page it continues from, and again at the head of the next. Works for `sum` and `count` columns and running totals, in plain and grouped tables. Set your own wording with `{ carriedLabel, broughtLabel }`.
+
+### Fixed
+
+- Text and key-value blocks longer than a page continue on the next one. Everything past the first page used to be lost without an error.
+- An image taller than a page is scaled down to fit, keeping its proportions, instead of running off the bottom.
+- A `bottomAnchor` group taller than a page flows on to the next pages instead of running off the bottom.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

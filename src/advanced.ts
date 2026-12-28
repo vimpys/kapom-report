@@ -100,6 +100,8 @@ export {
   DEFAULT_SUMMARY_LABEL,
   DEFAULT_NO_DATA_TEXT,
 } from './table/column-resolver';
+export type { CarriedTotals } from './table/carry-forward';
+export { DEFAULT_BROUGHT_LABEL, DEFAULT_CARRIED_LABEL, resolveCarriedTotals } from './table/carry-forward';
 export { computeAggregate, asDecimalish, isFiniteDecimalish } from './table/aggregate';
 export type { ResolvedGroup } from './table/group-resolver';
 export {

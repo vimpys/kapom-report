@@ -167,6 +167,16 @@ A total adds up the numbers **as printed**, so anyone checking the PDF with a ca
 
 A missing number (`null`/`undefined`) leaves its cell empty and stays out of sums, averages, min and max. Set `blankNumbers: 'error'` on the table to be told about it instead. Text that isn't a number, such as `'N/A'`, always throws, naming the column and row.
 
+For a table that runs over several pages, `carryForward: true` prints the total so far at the foot of each page and again at the head of the next:
+
+```ts
+createKapomReport({ columns, data, carryForward: true });
+// or with your own wording
+createKapomReport({ columns, data, carryForward: { carriedLabel: 'ยอดยกไป', broughtLabel: 'ยอดยกมา' } });
+```
+
+It covers `sum` and `count` columns and running totals, and needs at least one `sum` or `count` column. In a grouped table it is the total of the group being split. It can't be combined with `nested` yet.
+
 Arithmetic uses plain JavaScript numbers by default. For amounts too long for those, such as large `DECIMAL` columns, install [bignumber.js](https://www.npmjs.com/package/bignumber.js) and pass values as strings:
 
 ```ts
@@ -213,7 +223,7 @@ Everything ultimately compiles to the same `ReportNode` tree, which is the singl
 ## What's included
 
 - **Blocks**: text, spacer, divider, image, table (flat + grouped + nested groups), signature, stack/section (composite layout), a raw escape hatch for custom drawing
-- **Table features**: row numbers, computed columns, running totals, aggregates (sum/avg/count/min/max/custom), per-group or grand-total subtotals, ready-made colour themes (9 presets + custom palette), zebra striping, conditional row styles, column-level style overrides
+- **Table features**: row numbers, computed columns, running totals, aggregates (sum/avg/count/min/max/custom), per-group or grand-total subtotals, carried/brought forward totals, ready-made colour themes (9 presets + custom palette), zebra striping, conditional row styles, column-level style overrides
 - **Page composition**: repeating page header/footer bands, anchored system fields (`{pageNumber}`, `{totalPages}`, `{date}`, ...), watermarks, a `ReportRegistry` for composing multi-section reports
 - **PDF bookmarks**: `bookmarks: true` turns sections and groups into a clickable outline in the viewer's sidebar
 - **Universal**: the core renders in Node and the browser (bundler-friendly, no static `node:` imports outside the Node I/O boundary)

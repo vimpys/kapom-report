@@ -67,6 +67,8 @@ function isBlank(value: unknown): value is null | undefined {
   return value === null || value === undefined;
 }
 
+const isPresent = (value: Decimalish | undefined): value is Decimalish => value !== undefined;
+
 /**
  * A cell's display string. A Date prints as `formatDate`'s YYYY-MM-DD, not JavaScript's own long
  * form. `String(value)` is right for everything else carrying a meaningful text form
@@ -315,6 +317,27 @@ function inferTotalFormat(values: readonly Decimalish[], isDerived: boolean): Nu
 }
 
 /**
+ * What a column's total is made of: each row's printed value (undefined where the row has none) and
+ * the format the total prints in.
+ */
+export function totalInputs<T>(
+  col: DataColumn<T> | ComputedColumn<T>,
+  rows: readonly T[],
+  numeric: NumericStrategy,
+): { values: (Decimalish | undefined)[]; format: NumberFormat | undefined } {
+  const values = rows.map((row, index) => {
+    const value = sourceValue(col, row);
+
+    return isBlank(value) ? undefined : printedValue(col, asDecimalishCell(value, col.header, index), numeric);
+  });
+
+  // discriminate on the positive 'computed' — a DataColumn's `type` is optional ('data' | undefined)
+  if (col.type === 'computed') return { values, format: col.numberFormat };
+
+  return { values, format: col.numberFormat ?? inferTotalFormat(values.filter(isPresent), col.aggregate === 'avg') };
+}
+
+/**
  * An aggregate row (group footer / grand total) — the label lands on "the first empty cell"
  * (it used to check only foot[0], so the label went missing silently if the
  * first column had an aggregate); if every cell ends up with a value (every column has an
@@ -356,18 +379,10 @@ export function resolveAggregateRow<T>(
       return formatNumber(custom, numeric, col.numberFormat ?? inferFormat());
     }
 
-    // discriminate on the positive 'computed' — a DataColumn's `type` is optional ('data' | undefined),
-    // so `=== 'data'` wouldn't exclude it from the negative branch
-    const isComputed = col.type === 'computed';
-    const values = rows.flatMap((row, index) => {
-      const value = sourceValue(col, row);
-
-      return isBlank(value) ? [] : [printedValue(col, asDecimalishCell(value, col.header, index), numeric)];
-    });
+    const { values: rowValues, format } = totalInputs(col, rows, numeric);
+    const values = rowValues.filter(isPresent);
     // nothing to average or compare: 0 would be a made-up answer (a sum of nothing really is 0)
     if (values.length === 0 && rows.length > 0 && col.aggregate !== 'sum') return '';
-
-    const format = isComputed ? col.numberFormat : (col.numberFormat ?? inferTotalFormat(values, col.aggregate === 'avg'));
 
     return formatNumber(computeAggregate(col.aggregate, values, numeric), numeric, format);
   });

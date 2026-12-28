@@ -22,6 +22,8 @@ export interface CursorState {
 export interface MeasureContext {
   readonly pageWidth: number;
   readonly contentWidth: number;
+  /** height of a full page's content area — lets a block taller than any page plan for it; absent when no page is involved (measuring a band) */
+  readonly contentHeight?: number;
   readonly numeric: NumericStrategy;
   readonly typography: Typography;
   /** measure real text via jsPDF without drawing (splitTextToSize/getTextWidth) */
