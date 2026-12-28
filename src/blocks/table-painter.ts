@@ -16,8 +16,8 @@ import { alignHook, cellHook, perPageRowNumberHook } from './table-cell-hooks';
 import type { PerPageRowNumberState } from './table-cell-hooks';
 import { TableStyleResolver } from './table-style-resolver';
 
-/** row height ≈ line-height + AutoTable's top/bottom cellPadding — an approximate ratio */
-const ESTIMATED_ROW_HEIGHT_RATIO = 1.9;
+/** AutoTable's top + bottom cellPadding, in points of line height — it stays the same whatever the font size */
+const ROW_PADDING_POINTS = 9;
 
 /** group header band height as a ratio of line-height */
 const GROUP_BAND_HEIGHT_RATIO = 1.6;
@@ -28,9 +28,9 @@ export interface RowMetrics {
   bandHeight: number;
 }
 
-function rowMetricsFromLineHeight(lineHeight: number): RowMetrics {
+function rowMetricsOf(lineHeight: number, fontSize: number): RowMetrics {
   return {
-    rowEstimate: lineHeight * ESTIMATED_ROW_HEIGHT_RATIO,
+    rowEstimate: lineHeight * (1 + ROW_PADDING_POINTS / fontSize),
     bandHeight: lineHeight * GROUP_BAND_HEIGHT_RATIO,
   };
 }
@@ -101,9 +101,8 @@ export class TablePainter<T> {
 
   /** the shared height inputs for the measure strategies — all from a single 'X' line-height (measureHeight has no doc, so measureText not lineHeightOf) */
   measureBasis(ctx: MeasureContext): { rowHeight: number; bandHeight: number; footRows: number; headRows: number } {
-    const { rowEstimate: rowHeight, bandHeight } = rowMetricsFromLineHeight(
-      ctx.measureText('X', ctx.typography.detailRow.fontSize, ctx.contentWidth),
-    );
+    const { fontSize } = ctx.typography.detailRow;
+    const { rowEstimate: rowHeight, bandHeight } = rowMetricsOf(ctx.measureText('X', fontSize, ctx.contentWidth), fontSize);
 
     return {
       rowHeight,
@@ -122,7 +121,9 @@ export class TablePainter<T> {
 
   /** row/band height estimates for the render paths — the body font's real line height (lineHeightOf needs the doc) */
   estimateRowMetrics(ctx: RenderContext): RowMetrics {
-    return rowMetricsFromLineHeight(lineHeightOf(ctx.doc, ctx.typography.detailRow.fontSize));
+    const { fontSize } = ctx.typography.detailRow;
+
+    return rowMetricsOf(lineHeightOf(ctx.doc, fontSize), fontSize);
   }
 
   /**

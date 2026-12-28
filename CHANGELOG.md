@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A table in a small font pinned to the bottom of the page (`bottomAnchor`, `.summary()`) no longer runs over on to the next one: its height was estimated too low.
 - The error for a table that is too wide suggests `style.fontSize`, which works, instead of `typography.detailRow.fontSize`.
 
 - In a grouped table, the grand total and the subtotals of outer groups no longer take on a column's `cellStyle` (font size, colours), which is meant for its data cells. They follow `typography.summary` and `typography.groupFooter`, as other totals already did.

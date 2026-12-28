@@ -88,6 +88,17 @@ describe('ตัวอักษรที่ฟอนต์ในตัวไม�
     expect(table('ok', 'H', '合')).toThrow(KapomFontError);
   });
 
+  it('ข้อความจาก formatter ของเลขแถวก็ตรวจ', () => {
+    const report = (prefix: string) => () =>
+      createKapomReport({
+        data: [{ a: 1 }],
+        columns: [{ type: 'rowNumber', header: '#', mode: 'per-page', formatter: (n: number) => `${prefix}${n}` }, { key: 'a', header: 'A' }],
+      });
+
+    expect(report('No. ')).not.toThrow();
+    expect(report('ลำดับ')).toThrow(KapomFontError);
+  });
+
   it('ตัวอักษรยุโรปตะวันตกและเครื่องหมายที่ใช้บ่อยยังพิมพ์ได้', () => {
     expect(text('Café Müller – “10 €” • ½ £5 ™ …\nsecond line')).not.toThrow();
   });
@@ -139,18 +150,26 @@ describe('ตัวเลขถูกหักกลาง', () => {
     expect(report).not.toThrow();
   });
 
-  it('ยอดยกไปในตารางกลุ่มนับตอนคิดความกว้างด้วย', () => {
-    const data = Array.from({ length: 90 }, () => ({ g: 'A', note: 'long text '.repeat(6), v: '99999.99' }));
-    const report = () =>
-      createKapomReport({
-        data,
-        group: 'g',
-        carryForward: true,
-        typography: { detailRow: { fontSize: 6 }, groupFooter: { fontSize: 14 } },
-        columns: [{ key: 'note', header: 'Note' }, { key: 'v', header: 'V', numberFormat: money, aggregate: 'count' }, { type: 'runningTotal', header: 'R', valueOf: (row) => row.v }],
-      });
+  // แถวตัวเล็ก ยอดยกไปตัวใหญ่ และหมายเหตุยาวจนคอลัมน์ยอดสะสมไม่มีที่เหลือ
+  const carried = (width?: number) => () =>
+    createKapomReport({
+      data: Array.from({ length: 60 }, () => ({ g: 'A', note: 'long text '.repeat(40), v: '99999.99' })),
+      group: 'g',
+      carryForward: true,
+      typography: { detailRow: { fontSize: 6 }, groupFooter: { fontSize: 14 } },
+      columns: [
+        { key: 'note', header: 'Note' },
+        { key: 'v', header: 'V', numberFormat: money, aggregate: 'count' },
+        { type: 'runningTotal', header: 'R', valueOf: (row) => row.v, ...(width === undefined ? {} : { width }) },
+      ],
+    });
 
-    expect(report).not.toThrow();
+  it('ยอดยกไปในตารางกลุ่มนับตอนคิดความกว้างด้วย', () => {
+    expect(carried()).not.toThrow();
+  });
+
+  it('ยอดยกไปที่ถูกหักในคอลัมน์ที่ผู้ใช้ล็อกความกว้าง → error', () => {
+    expect(carried(18)).toThrow(/column 'R'.*cut in two/s);
   });
 });
 

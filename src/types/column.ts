@@ -9,9 +9,9 @@ export const DEFAULT_ROW_NUMBER_MODE = 'continuous' as const;
 
 interface ColumnBase {
   header: string;
-  /** data cell alignment; default 'left' */
+  /** data cell alignment; default 'right' for a column known to hold numbers (see isNumericColumn), otherwise 'left' */
   align?: HAlign;
-  /** header cell alignment; default = the `align` value */
+  /** header cell alignment; default 'center' */
   headerAlign?: HAlign;
   width?: number;
   /** static style for this column's head cell (all table/column style is `CellStyle`) */

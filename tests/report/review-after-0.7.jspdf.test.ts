@@ -52,6 +52,21 @@ describe('ตารางย่อยแบบ stacked (ค่าเริ่ม
     expect(withDetail({ data: [] })).toEqual(['ID', 'm1', 'Name', 'Value', 'No data']);
   });
 
+  it('cellStyle ของคอลัมน์', () => {
+    const doc = docOf({
+      data: [{ id: 'm1' }],
+      columns: [{ key: 'id', header: 'ID' }],
+      nested: () =>
+        ({
+          type: 'table',
+          data: details,
+          columns: [{ key: 'name', header: 'Name', cellStyle: { fontSize: 6.5 } }],
+        }) satisfies TableNode<Detail> as unknown as TableNode<unknown>,
+    });
+
+    expect((doc.internal as unknown as { pages: string[][] }).pages[1]?.join('\n')).toMatch(/\/F\d+ 6\.5 Tf/);
+  });
+
   it('สีตามเงื่อนไข', () => {
     const doc = docOf({
       data: [{ id: 'm1' }],
@@ -116,6 +131,23 @@ describe('ตัวเลข', () => {
 });
 
 describe('การแสดงผล', () => {
+  it('หัวคอลัมน์อยู่กลาง และ headerAlign เปลี่ยนได้', () => {
+    const xOf = (text: string, headerAlign?: 'left' | 'right'): number => {
+      const doc = docOf({
+        data: [{ n: 5 }],
+        columns: [{ key: 'n', header: '8', align: 'right', ...(headerAlign ? { headerAlign } : {}) }],
+        typography: { columnHeader: { fontStyle: 'normal' } },
+      });
+      const page = (doc.internal as unknown as { pages: string[][] }).pages[1]?.join('\n') ?? '';
+
+      return Number(new RegExp(`([\\d.]+) [\\d.]+ Td\\n\\(${text}\\) Tj`).exec(page)?.[1]);
+    };
+
+    // เลขหนึ่งหลักกว้างเท่ากัน ชิดขวาเหมือนกันจึงเริ่มที่จุดเดียวกัน
+    expect(xOf('8', 'right')).toBeCloseTo(xOf('5'), 5);
+    expect(xOf('8')).toBeCloseTo((xOf('8', 'left') + xOf('8', 'right')) / 2, 5);
+  });
+
   it('fontFamily ของบล็อกหนึ่งไม่ติดไปบล็อกถัดไป ตาราง หรือเลขหน้า', () => {
     const table: TableNode<{ a: string }> = { type: 'table', data: [{ a: 'cell' }], columns: [{ key: 'a', header: 'H' }] };
     const plain = docOf({ pageNumber: true, blocks: ['x', 'after', table as unknown as TableNode<unknown>] });

@@ -2,6 +2,7 @@ import type { jsPDF } from 'jspdf';
 import { describe, expect, it } from 'vitest';
 import { KapomError } from '../../src/core/errors';
 import { createKapomReport } from '../../src/index';
+import { pageTexts } from '../helpers/page-texts';
 
 // ตารางหลายชนิดข้อมูลปนกัน — เทสต์นี้สนแค่ขนาดฟอนต์ ไม่ใช่ type ของแถว
 const build = (config: unknown) => createKapomReport(config as Parameters<typeof createKapomReport>[0]);
@@ -98,6 +99,22 @@ describe('style.fontSize — ขนาดเดียวทั้งตารา
 
     expect(wide()).toThrow(/style: \{ fontSize: 7 \}/);
     expect(wide({ fontSize: 6 })).not.toThrow();
+  });
+
+  it('ความสูงที่ประเมินไว้ใช้ขนาดนี้ด้วย: ตารางที่ตรึงก้นหน้าจบใกล้ขอบล่าง', () => {
+    const bottomOf = (style?: { fontSize: number }): { pages: number; y: number } => {
+      const rows = Array.from({ length: 20 }, (_, i) => ({ a: `r${i}` }));
+      const pinned = { type: 'table', data: rows, columns: [{ key: 'a', header: 'A' }], ...(style ? { style } : {}) };
+      const { doc } = build({ document, blocks: ['x', { type: 'bottomAnchor', children: [pinned] }] });
+
+      return { pages: doc.getNumberOfPages(), y: pageTexts(doc).flat().at(-1)?.y ?? 0 };
+    };
+
+    for (const style of [undefined, { fontSize: 5 }, { fontSize: 14 }]) {
+      const { pages, y } = bottomOf(style);
+      expect(pages).toBe(1); // เคยประเมินแถวตัวเล็กเตี้ยไป จนแถวท้ายล้นไปหน้า 2
+      expect(y).toBeGreaterThan(297 - 15 - 12);
+    }
   });
 
   it.each([0, -1, Number.NaN])('ขนาด %s → error', (fontSize) => {
