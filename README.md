@@ -210,6 +210,30 @@ Images are compressed too, but a very large one still takes time to process, so 
 
 `document` takes any jsPDF constructor option, including `encryption` for a password-protected PDF.
 
+## Upgrading from 0.2
+
+The main API is the same: the 14 examples that shipped with 0.2.0 compile and run on 0.7 without edits, with the same page counts. What can differ is the output of some reports:
+
+**Looks different**
+
+- Totals add up the numbers as printed, so the last digit of a total can change ([Totals](#totals)).
+- A total prints once, where its table or group ends, instead of on every page.
+- A `Date` without a `formatter` prints as `2026-12-28` ([Dates](#dates)).
+- `null` and `undefined` in a number column leave the cell empty instead of throwing. Set `blankNumbers: 'error'` on the table to keep the error.
+- Long Thai text wraps between words, so its line breaks move.
+- PDFs are compressed. A test that searches the raw file for text needs `document: { compress: false }`.
+
+**Now throws, where it used to print something wrong**
+
+- A `fontFamily` that isn't registered (it silently became Times).
+- An invalid `Date`, or a cell holding an array of plain objects.
+
+**Only if you import from `kapom-report/advanced`**
+
+- `computeColumnWidths` takes different arguments, and a `RenderContext` or `MeasureContext` you build by hand needs a few new members.
+
+The [changelog](https://github.com/vimpys/kapom-report/blob/main/CHANGELOG.md) has the full list.
+
 ## Design
 
 The library follows **progressive disclosure** everywhere a config exists:
